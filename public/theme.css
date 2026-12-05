@@ -54,8 +54,13 @@ main{max-width:1320px}
 .hero{max-width:none;padding-top:clamp(28px,5vh,60px);text-align:center}
 section,#stage3d{scroll-margin-top:96px}
 .hero-copy{max-width:980px;margin:0 auto}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:7px 14px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c1) 30%,transparent);
-  background:color-mix(in srgb,var(--c1) 7%,transparent);font-size:11px;letter-spacing:.22em;margin-bottom:22px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c1) 30%,transparent);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 12%,transparent),rgba(255,255,255,.02));font-size:11px;letter-spacing:.16em;margin-bottom:24px;text-decoration:none;
+  box-shadow:0 0 40px -18px var(--c1);transition:border-color .3s,transform .3s}
+.eyebrow:hover{border-color:var(--c1);transform:translateY(-1px)}
+.eyebrow .tag{font:800 10px var(--mono);letter-spacing:.12em;color:#04050b;background:linear-gradient(135deg,var(--c1),var(--c2));padding:4px 9px;border-radius:99px}
+.eyebrow .arr{color:var(--ink);transition:transform .3s}
+.eyebrow:hover .arr{transform:translateX(3px)}
 .eyebrow b{color:var(--ink);font-weight:600}
 .eyebrow .sep{opacity:.4}
 .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--c1);box-shadow:0 0 0 0 var(--c1);animation:ring 1.8s infinite}
@@ -150,3 +155,26 @@ footer{max-width:1320px;margin-top:90px;border-top:0;position:relative;overflow:
   [data-reveal]{opacity:1;transform:none}
   .cursor-glow{display:none}
 }
+
+/* ---------- 21st.dev-style touches (6 Dec): the console rises out of a glowing horizon; a strip of DJ types and legends ---------- */
+.hero{position:relative}
+.horizon{position:relative;height:320px;margin:-20px calc(50% - 50vw) -250px;pointer-events:none;overflow:hidden;z-index:0;
+  -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.horizon::before{content:"";position:absolute;left:50%;top:70px;width:max(1400px,118vw);height:max(1400px,118vw);transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,#020308 96%,transparent);
+  box-shadow:0 -1px 0 1px color-mix(in srgb,var(--c1) 85%,#fff),0 -14px 40px color-mix(in srgb,var(--c1) 70%,transparent),0 -60px 140px color-mix(in srgb,var(--c2) 55%,transparent),inset 0 30px 60px -30px color-mix(in srgb,var(--c1) 55%,transparent);
+  animation:breathe 5s ease-in-out infinite}
+.horizon::after{content:"";position:absolute;left:50%;top:36px;width:60%;height:90px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,#fff 55%,var(--c1)),transparent);filter:blur(24px);opacity:.55}
+@keyframes breathe{50%{filter:brightness(1.25)}}
+.hero #console{z-index:1}
+.marquee{position:relative;margin:34px calc(50% - 50vw) 0;overflow:hidden;padding:14px 0;border-block:1px solid var(--line);background:rgba(4,6,14,.55);backdrop-filter:blur(10px);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marquee .track{display:flex;gap:44px;width:max-content;animation:marq 60s linear infinite;white-space:nowrap}
+.marquee:hover .track{animation-play-state:paused}
+.marquee .track span{display:inline-flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:-.01em;color:#d9def3}
+.marquee .track span i{font:500 11px var(--mono);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.marquee .track span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--a,var(--c1));box-shadow:0 0 12px var(--a,var(--c1))}
+@keyframes marq{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.horizon::before,.marquee .track{animation:none}}
+@media(max-width:560px){.eyebrow .what{display:none}}

@@ -2,6 +2,7 @@
 // and lights up near the pointer, a soft glow that follows the pointer, the headline resolving out of random
 // characters, the hero numbers counting up, sections sliding in, the navigation marking the section on screen, and
 // the LIVE signs. Nothing here makes sound or touches the DJ: it only reads the page (BPM pill, Start button text).
+import { STYLES, STYLE_ORDER } from './styles.js';
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
@@ -193,4 +194,15 @@ const spy = new IntersectionObserver((es) => {
 for (const a of navLinks) {
   const el = document.getElementById(a.dataset.nav);
   if (el) spy.observe(el);
+}
+
+// ---------- the strip under the console: every DJ type and the legends it is modelled on (shown twice so it loops) ----------
+const strip = $('#marquee');
+if (strip) {
+  const items = STYLE_ORDER.map((id) => STYLES[id]).filter(Boolean).map((st) => {
+    const who = (st.famous || []).slice(0, 2).map((f) => f.name).join(' · ');
+    return `<span style="--a:${st.color}">${st.name}<i>${who}</i></span>`;
+  }).join('');
+  strip.innerHTML = items + items;
+  strip.children.length && [...strip.children].slice(STYLE_ORDER.length).forEach((el) => el.setAttribute('aria-hidden', 'true'));
 }
