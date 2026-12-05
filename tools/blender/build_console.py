@@ -5,15 +5,19 @@ real-looking parts (knobs, pads, buttons, fader caps, keys, jog wheel), exported
         --blend tools/blender/console-v001.blend --glb public/models/console-v001.glb [--render renders/]
 
 Names are the contract with public/js/console3d.js:
-  Body_Player, Body_Mixer, Body_Sampler, Body_Synth   unit bodies; top plane runs exactly from
-                                                       hF (front) to hB (back), so the printed face
-                                                       plate drawn in JS sits on it
+  Body_AIO                                             the all-in-one unit (two decks + mixer + screen,
+                                                       laid out like the club all-in-one players); its main
+                                                       top plane runs exactly from hF (front) to hB (back), so
+                                                       the printed face plate drawn in JS sits on it; raised
+                                                       strips at the back of each deck and a raised, tilted
+                                                       housing for the centre screen (sizes in AIO below,
+                                                       mirrored in console3d.js). Drawn at real size; the
+                                                       page scales the whole unit by AIO_SCALE.
   Booth (Booth_Top, Booth_Armrest, Booth_Facade, Booth_Slats, Booth_Trim, Booth_LED, Booth_Logo)
   Knob_Skirt, Knob_Body, Knob_Cap, Knob_Line          designed for radius 0.011, base at 0
   Pad                                                  0.047 x 0.047, base at 0, top-down UVs
   Button_Round (diameter 1), Button_Square (1 x 0.62)  base at 0, scaled in JS
   Fader_Cap, Fader_Line                                base at 0
-  Key_White, Key_Black                                 base at 0, top-down UVs on the white key
   Jog_Housing, Jog_Platter, Jog_Edge                   base at 0, platter radius 0.1
 Units: metres. Blender is Z-up; the glTF exporter turns it into three.js Y-up (three z = -Blender y),
 so "front" (towards the DJ, three +z) is Blender -y.
@@ -170,11 +174,31 @@ ROOT["managed"] = True
 scene.collection.objects.link(ROOT)
 
 # ---------------------------------------------------------------- unit bodies
-UNITS = {"Player": (0.329, 0.453, 0.064, 0.118), "Mixer": (0.407, 0.458, 0.072, 0.104),
-         "Sampler": (0.4, 0.33, 0.034, 0.05), "Synth": (0.42, 0.26, 0.04, 0.06)}
+UNITS = {"AIO": (0.72, 0.42, 0.05, 0.072)}
+# the raised parts of the all-in-one (Blender y = -three z; the back of the unit is +y):
+AIO = dict(hood_d=0.072, hood_up=0.016, hood_w=0.236, deck_x=0.24,          # strips behind each deck
+           scr_w=0.238, scr_front=0.165, scr_lift=0.012, scr_back_up=0.058)  # screen housing in the middle
+AIO_SCALE = 1.3
+def top_h(y, w, d, hF, hB):
+    return hF + (hB - hF) * (y + d / 2) / d
 for name, (w, d, hF, hB) in UNITS.items():
     bm = bmesh.new()
     wedge(bm, w, d, hF, hB, z0=0.007)
+    if name == "AIO":
+        # strips at the back of each deck (knobs and the name sit on them)
+        for sx in (-1, 1):
+            box(bm, sx * AIO["deck_x"], d / 2 - AIO["hood_d"] / 2, (0.007 + hB + AIO["hood_up"]) / 2,
+                AIO["hood_w"], AIO["hood_d"], hB + AIO["hood_up"] - 0.007)
+        # the screen housing: rises from just above the mixer towards the back, its face tilted to the DJ
+        yf, yb = d / 2 - AIO["scr_front"], d / 2
+        zf, zb = top_h(yf, w, d, hF, hB) + AIO["scr_lift"], hB + AIO["scr_back_up"]
+        vs = box(bm, 0, (yf + yb) / 2, 0.5, AIO["scr_w"], yb - yf, 1)
+        for v in vs:
+            back = v.co.y > (yf + yb) / 2
+            v.co.y = yb if back else yf
+            v.co.z = (zb if back else zf) if v.co.z > 0.5 else 0.007
+        # a lip under the front edge, as on the real units
+        box(bm, 0, -d / 2 + 0.004, 0.012, w - 0.03, 0.012, 0.018)
     body = new_obj(f"Body_{name}", bm, M["body"], ROOT, mods=bevel(0.0045, 4))
     # a darker plinth set in from the edges: a shadow line under the shell, like real hardware
     bm = bmesh.new()
@@ -241,21 +265,6 @@ new_obj("Fader_Cap", bm, M["rubber"], ROOT, mods=bevel(0.0016, 3, 30))
 bm = bmesh.new()
 box(bm, 0, 0, 0.0104, 0.0118, 0.0013, 0.0008)
 new_obj("Fader_Line", bm, M["white"], ROOT, smooth=False)
-
-# ---------------------------------------------------------------- keys
-KW, KD = 0.046, 0.085
-bm = bmesh.new()
-box(bm, 0, 0, 0.007, KW, KD, 0.014)
-planar_uv(bm, KW, KD)
-new_obj("Key_White", bm, M["keyw"], ROOT, mods=bevel(0.0022, 3, 30))
-bm = bmesh.new()
-vs = box(bm, 0, 0, 0.006, 0.026, 0.05, 0.012)
-for v in vs:                                     # slightly narrower on top, like real black keys
-    if v.co.z > 0.006:
-        v.co.x *= 0.82
-        if v.co.y < 0:
-            v.co.y += 0.003
-new_obj("Key_Black", bm, M["keyb"], ROOT, mods=bevel(0.0018, 3, 30))
 
 # ---------------------------------------------------------------- jog wheel
 bm = bmesh.new()
@@ -361,8 +370,8 @@ def tubes(name, paths, r, material, parent):
 # lie on the desk and drop over its back edge
 CR = 0.0035
 BACK = TY + TD / 2                                  # Blender y of the desk's back edge (0.35)
-plugs = [(-0.385 - 0.06, 0.2265), (-0.385 + 0.07, 0.2265), (0.385 - 0.07, 0.2265), (0.385 + 0.06, 0.2265),
-         (-0.09, 0.229), (0.0, 0.229), (0.09, 0.229), (-0.64, 0.105), (0.84, 0.03), (0.74, 0.03)]
+AW, AD = UNITS["AIO"][0], UNITS["AIO"][1]
+plugs = [(x * AIO_SCALE, AD / 2 * AIO_SCALE) for x in (-0.3, -0.19, -0.06, 0.04, 0.17, 0.3)]
 paths = []
 for i, (x, yb) in enumerate(plugs):
     drift = 0.025 * math.sin(i * 2.3)
@@ -434,7 +443,7 @@ if args.render:
     out = Path(args.render).resolve()
     out.mkdir(parents=True, exist_ok=True)
     # lay the parts out in a row so each can be seen; the bodies and booth stay where they are
-    for i, nm in enumerate(["Knob_Skirt", "Pad", "Button_Round", "Fader_Cap", "Key_White", "Key_Black", "Jog_Housing"]):
+    for i, nm in enumerate(["Knob_Skirt", "Pad", "Button_Round", "Fader_Cap", "Jog_Housing"]):
         pass
     r = scene.render
     r.engine = "BLENDER_EEVEE"
@@ -459,26 +468,12 @@ if args.render:
         ob.parent = None
         ob.location = (x, y, z)
         return ob
-    ap_ = place("Body_Player", -0.385, 0, 0)
-    for nm in ("Body_Player_Plinth", "Body_Player_Vents"):
-        pass
-    place("Jog_Housing", -0.385, -0.085, 0.082)
-    place("Jog_Platter", -0.385, -0.085, 0.082)
-    place("Body_Mixer", 0, 0, 0)
-    for i in range(4):
-        for k in range(5):
-            place("Knob_Skirt", -0.0825 + i * 0.055, 0.2 - k * 0.043, 0.1)
-            place("Knob_Body", -0.0825 + i * 0.055, 0.2 - k * 0.043, 0.1)
-            place("Knob_Cap", -0.0825 + i * 0.055, 0.2 - k * 0.043, 0.1)
-    place("Body_Sampler", -0.8, -0.06, 0)
-    for i in range(6):
-        for k in range(4):
-            place("Pad", -0.94 + i * 0.056, 0.02 - k * 0.056, 0.045)
-    place("Body_Synth", 0.81, -0.1, 0)
-    for i in range(8):
-        place("Key_White", 0.64 + i * 0.048, -0.17, 0.052)
-    for nm, x in (("Fader_Cap", 0.0), ("Button_Round", 0.1)):
-        pass
+    u = place("Body_AIO", 0, 0, 0)
+    u.scale = (AIO_SCALE,) * 3
+    for sx in (-1, 1):
+        for nm in ("Jog_Housing", "Jog_Platter"):
+            j_ = place(nm, sx * 0.25 * AIO_SCALE, 0.0, top_h(0, *UNITS["AIO"]) * AIO_SCALE)
+            j_.scale = (0.8 * AIO_SCALE,) * 3
     cam_d = bpy.data.cameras.new("Cam")
     cam_d.lens = 40
     cam = bpy.data.objects.new("Cam", cam_d)

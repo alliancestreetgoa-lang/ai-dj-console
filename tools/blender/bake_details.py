@@ -1,5 +1,5 @@
 """Bake real-looking detail into the console model with Cycles (run from build_console.py with --bake;
-it shares that script's globals: bpy, bmesh, math, scene, M, ROOT, booth, TW, TD, TY, UNITS, Path, args).
+it shares that script's globals: bpy, bmesh, math, scene, M, ROOT, booth, TW, TD, TY, UNITS, AIO_SCALE, Path, args).
 
 What it bakes, into image textures that travel inside the GLB:
   - soft shadows where things meet (ambient occlusion): the units standing on the desk, the cables and the
@@ -321,7 +321,7 @@ for n in ("Booth_Facade", "Booth_Slats", "Booth_Logo"):
     uv_front(B[n])
 
 # stand-ins for the units where the page puts them (three x, z -> Blender x, -y), so they shade the desk
-spots = {"Player": [(-0.385, 0.0), (0.385, 0.0)], "Mixer": [(0.0, 0.0)], "Sampler": [(-0.8, -0.06)], "Synth": [(0.81, -0.1)]}
+spots = {"AIO": [(0.0, 0.0)]}
 standins = []
 for n, places in spots.items():
     body = bpy.data.objects[f"Body_{n}"]
@@ -331,7 +331,7 @@ for n, places in spots.items():
             c = src.copy()
             c.data = src.data
             c.parent = None
-            c.matrix_world = Matrix.Translation((x, y, 0))
+            c.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Scale(AIO_SCALE, 4)
             scene.collection.objects.link(c)
             standins.append(c)
 only(booth, *standins)
