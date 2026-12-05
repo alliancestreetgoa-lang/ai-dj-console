@@ -285,7 +285,7 @@ export async function create(o) {
     return m;
   }
   const label = (x, text, px, py, size = 22, weight = 600, color = '#dfe3ea') => {
-    x.font = `${weight} ${size}px "Helvetica Neue", Arial, sans-serif`;
+    x.font = `${weight} ${Math.round(size * (size < 16 ? 1.45 : 1))}px "Helvetica Neue", Arial, sans-serif`;
     x.fillStyle = color;
     x.fillText(text, px, py);
   };
@@ -313,9 +313,10 @@ export async function create(o) {
     x.textBaseline = 'middle';
     x.fillStyle = '#e8ebf2';
     const words = String(name).split(' ');
-    const lines = words.length > 1 && name.length > 8 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [name];
-    const fs = name.length > 10 ? 30 : 36;
-    x.font = `700 ${fs}px "Helvetica Neue", Arial, sans-serif`;
+    const lines = words.length > 1 && name.length > 6 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [name];
+    let fs = 54;
+    x.font = `800 ${fs}px "Helvetica Neue", Arial, sans-serif`;
+    while (fs > 26 && (lines.some((ln) => x.measureText(ln).width > c.width - 70) || fs * lines.length > c.height - 80)) x.font = `800 ${(fs -= 2)}px "Helvetica Neue", Arial, sans-serif`;
     if (name) lines.forEach((ln, i) => x.fillText(ln, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * (fs + 3)));
     if (key) {
       x.font = '700 26px ui-monospace, Menlo, monospace';
@@ -429,12 +430,43 @@ export async function create(o) {
     }
     m.userData.baseY = by;
     m.userData.color = new THREE.Color(color);
+    if (ctl && ctl.cap) capText(m, ctl.cap, size, round ? size : size * 0.62, round);
     top.add(m);
     if (ctl) {
       m.userData.ctl = ctl;
       pickables.push(m);
     }
     return m;
+  }
+  // a name printed on top of a button, like the white print on real players' buttons
+  function capText(m, text, w, d, round) {
+    m.geometry.computeBoundingBox();
+    const topY = m.geometry.boundingBox.max.y;
+    const cw = 256, ch = Math.round((256 * d) / w);
+    const c = mkCanvas(cw, ch);
+    const x = c.getContext('2d');
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = '#ffffff';
+    x.shadowColor = 'rgba(0,0,0,.8)';
+    x.shadowBlur = 6;
+    const lines = String(text).split('\n');
+    let fs = round ? 92 : 86;
+    const fits = () => lines.every((ln) => x.measureText(ln).width < cw * (round ? 0.72 : 0.88)) && fs * lines.length * 1.05 < ch * (round ? 0.72 : 0.86);
+    for (x.font = `800 ${fs}px "Helvetica Neue", Arial, sans-serif`; !fits() && fs > 20; fs -= 4) x.font = `800 ${fs}px "Helvetica Neue", Arial, sans-serif`;
+    x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(0,0,0,.85)';
+    x.lineWidth = Math.max(4, fs * 0.16);
+    lines.forEach((ln, i) => {
+      const y = ch / 2 + (i - (lines.length - 1) / 2) * fs * 1.05;
+      x.strokeText(ln, cw / 2, y);
+      x.fillText(ln, cw / 2, y);
+    });
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, d * 0.94), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false }));
+    dec.rotation.x = -Math.PI / 2;
+    dec.position.y = topY + 0.0004;
+    dec.renderOrder = 2;
+    m.add(dec);
   }
   // a column of LED segments (level meter), drawn as one instanced mesh
   function meter(top, px, pz0, pz1, n, w = 0.005) {
@@ -572,18 +604,9 @@ export async function create(o) {
     }
     for (const n of ['A', 'B']) {
       const cx = DECK_X[n];
-      label(x, 'LOOP ROLL', X(cx - 0.095), Z(-0.131), 8);
-      label(x, 'CHOP', X(cx - 0.068), Z(-0.131), 9);
-      label(x, 'RELOAD', X(cx - 0.032), Z(-0.131), 9);
-      label(x, 'BREAK · CUT', X(cx + 0.01), Z(-0.131), 8);
-      label(x, 'STOP FX', X(cx + 0.05), Z(-0.131), 9);
-      label(x, 'BUILD', X(cx + 0.085), Z(-0.131), 9);
-      label(x, 'VOICE', X(cx + 0.098), Z(-0.094), 9);
+      label(x, 'VOICE', X(cx + 0.098), Z(-0.094), 8);
       label(x, 'QUANTIZE', X(cx + 0.098), Z(-0.058), 8, 700, '#ff6060');
       label(x, 'NEXT', X(cx - 0.106), Z(-0.094), 9);
-      label(x, 'SHIFT', X(cx - 0.1), Z(0.043), 9);
-      label(x, 'CUE', X(cx - 0.096), Z(0.072), 9, 700);
-      label(x, 'PLAY / PAUSE', X(cx - 0.096), Z(0.123), 8, 700);
       label(x, 'TEMPO', X(cx + 0.098), Z(0.192), 10);
       label(x, 'REV', X(cx + JOG.dx - 0.072), Z(0.058), 9);
       label(x, 'FWD', X(cx + JOG.dx + 0.072), Z(0.058), 9);
@@ -617,17 +640,11 @@ export async function create(o) {
     label(x, 'COLOR', X(-0.094), Z(-0.037), 9);
     label(x, 'SOUND COLOR FX', X(-0.094), Z(0.013), 8, 700);
     label(x, 'LEVELS', X(-0.094), Z(0.08), 9, 700);
-    label(x, 'PADS', X(-0.094), Z(0.089), 8);
-    label(x, 'LIVE', X(-0.094), Z(0.134), 8);
-    label(x, 'ON', X(-0.036), Z(0.0805), 7, 700);
-    label(x, 'ON', X(0.036), Z(0.0805), 7, 700);
+    label(x, 'PADS', X(-0.1125), Z(0.1045), 7);
+    label(x, 'LIVE', X(-0.1125), Z(0.1515), 7);
     label(x, 'MASTER', X(0.094), Z(-0.037), 9, 700);
     label(x, 'BEAT FX', X(0.094), Z(0.011), 9, 700);
-    label(x, 'AUTO', X(0.082), Z(0.093), 7);
-    label(x, 'GO', X(0.106), Z(0.093), 7);
-    label(x, 'BRASS LEVEL', X(0.094), Z(0.1), 8);
-    label(x, 'REC', X(0.08), Z(0.15), 8, 700, '#ff8080');
-    label(x, 'MIX NOW', X(0.106), Z(0.147), 8, 700);
+    label(x, 'BRASS', X(0.0755), Z(0.1185), 7);
     label(x, 'A', X(-0.056), Z(0.19), 13, 800);
     label(x, 'B', X(0.056), Z(0.19), 13, 800);
     label(x, 'AI DJ', X(0), Z(0.204), 13, 800, '#c9ced8');
@@ -692,6 +709,7 @@ export async function create(o) {
       ['BRASS', ['trumpet', 'fanfare', 'baraat', 'tutari', 'horn', 'braam', 'boom', 'drop808'].map(P_)],
     ],
   };
+  const PAGE_CAP = { 'HORNS & FX': 'HORNS\n& FX', 'BUILD & DROP': 'BUILD\n& DROP', HEAVY: 'HEAVY', 'DJ MOVES': 'DJ\nMOVES', 'LIVE PARTS': 'LIVE\nPARTS', KEYS: 'KEYS', BRASS: 'BRASS' };
   const decks = {};
   const shiftBtns = [];
   for (const n of ['A', 'B']) {
@@ -763,20 +781,20 @@ export async function create(o) {
       const m = MOVES.find((x) => x[0] === id);
       return { kind: 'move', id, label: `DJ move: ${m[1]} (key ${m[2]})` };
     };
-    const loopIn = button(top, cx - 0.095, bz, 0.016, '#ffb020', mv('roll'));
-    const loopOut = button(top, cx - 0.068, bz, 0.016, '#ffb020', mv('chop'));
-    button(top, cx - 0.032, bz, 0.011, '#4da3ff', mv('reload'));
-    button(top, cx + 0.002, bz, 0.009, '#4da3ff', mv('brk'));
-    button(top, cx + 0.018, bz, 0.009, '#4da3ff', mv('cutfill'));
-    const stopFx = button(top, cx + 0.05, bz, 0.02, '#cfd6e4', { kind: 'stopfx', label: 'Stop every pad sound that is playing' }, false);
-    button(top, cx + 0.085, bz, 0.02, '#cfd6e4', mv('build'), false);
-    button(top, cx - 0.106, -0.082, 0.012, '#cfd6e4', { kind: 'mix', label: 'Next song: the AI DJ mixes into it now' });
-    const voiceB = button(top, cx + 0.098, -0.082, 0.012, '#cfd6e4', { kind: 'voice', label: 'DJ voice on / off (short shouts and countdowns)' });
-    const quantB = button(top, cx + 0.098, -0.046, 0.012, '#ff3b30', { kind: 'quant', label: 'Quantize on / off: pads wait for the next beat, or sound at once' });
-    const shift = button(top, cx - 0.1, 0.055, 0.018, '#ffffff', { kind: 'shift', label: 'Shift: the next pad you press stops instead' }, false);
+    const loopIn = button(top, cx - 0.095, bz, 0.016, '#ffb020', { ...mv('roll'), cap: 'ROLL' });
+    const loopOut = button(top, cx - 0.068, bz, 0.016, '#ffb020', { ...mv('chop'), cap: 'CHOP' });
+    button(top, cx - 0.032, bz, 0.011, '#4da3ff', { ...mv('reload'), cap: '↺' });
+    button(top, cx + 0.002, bz, 0.009, '#4da3ff', { ...mv('brk'), cap: 'B' });
+    button(top, cx + 0.018, bz, 0.009, '#4da3ff', { ...mv('cutfill'), cap: 'C' });
+    const stopFx = button(top, cx + 0.05, bz, 0.02, '#cfd6e4', { kind: 'stopfx', cap: 'STOP\nFX', label: 'Stop every pad sound that is playing' }, false);
+    button(top, cx + 0.085, bz, 0.02, '#cfd6e4', { ...mv('build'), cap: 'BUILD' }, false);
+    button(top, cx - 0.106, -0.082, 0.012, '#cfd6e4', { kind: 'mix', cap: '⏭', label: 'Next song: the AI DJ mixes into it now' });
+    const voiceB = button(top, cx + 0.098, -0.082, 0.012, '#cfd6e4', { kind: 'voice', cap: 'MIC', label: 'DJ voice on / off (short shouts and countdowns)' });
+    const quantB = button(top, cx + 0.098, -0.046, 0.012, '#ff3b30', { kind: 'quant', cap: 'Q', label: 'Quantize on / off: pads wait for the next beat, or sound at once' });
+    const shift = button(top, cx - 0.1, 0.055, 0.018, '#ffffff', { kind: 'shift', cap: 'SHIFT', label: 'Shift: the next pad you press stops instead' }, false);
     shiftBtns.push(shift);
-    const cue = button(top, cx - 0.096, 0.094, 0.032, '#ff9a1a', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
-    const play = button(top, cx - 0.096, 0.146, 0.034, '#2bff7a', { kind: 'play', label: 'Play / Stop the set' });
+    const cue = button(top, cx - 0.096, 0.094, 0.032, '#ff9a1a', { kind: 'mix', cap: 'CUE', label: 'CUE: the AI DJ mixes into the next song now' });
+    const play = button(top, cx - 0.096, 0.146, 0.034, '#2bff7a', { kind: 'play', cap: '▶ ❚❚', label: 'Play / Stop the set' });
     const tempo = fader(top, cx + 0.098, 0.081, 0.15, false, V('tempo', 'Tempo +/- 8 % for the AI\'s own music, beats and live instruments (YouTube songs keep their speed; double-click resets)'));
     // pad pages: four mode buttons over the pads choose what the eight pads do
     const pages = PAGES[n].map(([pname, items], p) => {
@@ -791,7 +809,7 @@ export async function create(o) {
       });
       return { name: pname, g, meshes };
     });
-    const modes = PAGES[n].map(([pname], p) => button(top, padX(cx, p), MODE_Z, 0.03, '#3d7bff', { kind: 'page', deck: n, p, label: `Pads: ${pname[0] + pname.slice(1).toLowerCase()}` }, false));
+    const modes = PAGES[n].map(([pname], p) => button(top, padX(cx, p), MODE_Z, 0.03, '#3d7bff', { kind: 'page', deck: n, p, cap: PAGE_CAP[pname] || pname, label: `Pads: ${pname[0] + pname.slice(1).toLowerCase()}` }, false));
     decks[n] = { cx, platter, disp, dispT, ledRing, edgeRing, play, cue, tempo, loopIn, loopOut, stopFx, voiceB, quantB, pages, modes, page: 0, key: '', modeLit: [] };
   }
   function setPage(n, p) {
@@ -799,21 +817,6 @@ export async function create(o) {
     D.page = p;
     D.pages.forEach((pg, i) => (pg.g.visible = i === p));
   }
-  // the page names, printed above the mode buttons
-  for (const n of ['A', 'B']) {
-    const c = mkCanvas(0.24 * PX, 0.012 * PX);
-    const x = c.getContext('2d');
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.font = '700 10.5px "Helvetica Neue", Arial, sans-serif';
-    x.fillStyle = '#9fc4ff';
-    PAGES[n].forEach(([pname], p) => x.fillText(pname, (padX(0, p) + 0.12) * PX, c.height / 2));
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.012), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(DECK_X[n], 0.0012, MODE_Z - 0.0145);
-    top.add(m);
-  }
-
   // --- the mixer ---
   const CH = [-0.036, 0.036];
   const mk = {};
@@ -825,7 +828,7 @@ export async function create(o) {
       kk.key = `${n}-${t}`;
       mk[i + t] = kk;
     });
-    mk[i + 'cue'] = button(top, cx, 0.093, 0.02, '#ff9a1a', { kind: 'chon', key: `${n}-on`, label: `Channel ${i + 1} on / off` }, false);
+    mk[i + 'cue'] = button(top, cx, 0.093, 0.02, '#ff9a1a', { kind: 'chon', key: `${n}-on`, cap: 'ON', label: `Channel ${i + 1} on / off` }, false);
     mk[i + 'fader'] = fader(top, cx, 0.144, 0.05, false, V(`${n}-fader`, `Channel ${i + 1} fader: its level, YouTube songs included (drag up or down)`));
   });
   const chMeter = [meter(top, -0.0135, -0.04, 0.07, 14, 0.004), meter(top, 0.0135, -0.04, 0.07, 14, 0.004)];
@@ -833,33 +836,19 @@ export async function create(o) {
   const masterR = meter(top, 0.0045, -0.04, 0.07, 14, 0.004);
   const filterK = knob(top, -0.094, -0.022, 0.0105, V('color', 'COLOR: turns the chosen sound colour effect left or right, on the AI\'s own music and pads (double-click resets)'), 0x9aa3b5);
   const COLOURS = ['filter', 'noise', 'echo', 'crush'];
-  const fxBtns = ['FILTER', 'NOISE', 'ECHO', 'CRUSH'].map((t, i) => button(top, -0.106 + (i % 2) * 0.024, 0.03 + Math.floor(i / 2) * 0.023, 0.02, '#4da3ff', { kind: 'colour', type: COLOURS[i], label: `Sound colour: ${t.toLowerCase()} (then turn COLOR)` }, false));
-  {
-    // names on the sound colour buttons
-    const c = mkCanvas(0.06 * PX, 0.06 * PX);
-    const x = c.getContext('2d');
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.font = '700 15px "Helvetica Neue", Arial, sans-serif';
-    x.fillStyle = '#ffffff';
-    ['FILTER', 'NOISE', 'ECHO', 'CRUSH'].forEach((t, i) => x.fillText(t, (0.018 + (i % 2) * 0.024) * PX, (0.0185 + Math.floor(i / 2) * 0.023) * PX));
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.06), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(-0.094, 0.0095, 0.0415);
-    top.add(m);
-  }
+  const fxBtns = ['FILTER', 'NOISE', 'ECHO', 'CRUSH'].map((t, i) => button(top, -0.106 + (i % 2) * 0.024, 0.03 + Math.floor(i / 2) * 0.023, 0.02, '#4da3ff', { kind: 'colour', type: COLOURS[i], cap: t, label: `Sound colour: ${t.toLowerCase()} (then turn COLOR)` }, false));
   const padsK = knob(top, -0.094, 0.103, 0.0095, V('pads', 'Level of the pads and the AI DJ\'s own sounds (double-click resets)'));
   const liveK = knob(top, -0.094, 0.15, 0.0095, V('live', 'Level of the live instruments (Hybrid DJ; double-click resets)'));
   const master = knob(top, 0.094, -0.022, 0.0105, { kind: 'range', sel: '#vol', min: 0, max: 1, label: 'Master volume (drag up or down)' });
   const fxScr = screen(top, 0.094, 0.034, 0.042, 0.022, 336, 176);
   const beatLeds = [0, 1, 2, 3].map((i) => button(top, 0.082 + i * 0.008, 0.052, 0.005, '#ffffff', null, false));
-  button(top, 0.082, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: -1, label: 'Beat FX: choose (back)' }, false);
-  button(top, 0.106, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: 1, label: 'Beat FX: choose (next)' }, false);
-  const autoB = button(top, 0.082, 0.083, 0.016, '#4da3ff', { kind: 'automoves', label: 'AUTO: the AI DJ makes its own moves on / off' }, false);
-  const goB = button(top, 0.106, 0.083, 0.016, '#4da3ff', { kind: 'bfxgo', label: 'GO: play the beat FX on the screen' }, false);
+  button(top, 0.082, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: -1, cap: '◀', label: 'Beat FX: choose (back)' }, false);
+  button(top, 0.106, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: 1, cap: '▶', label: 'Beat FX: choose (next)' }, false);
+  const autoB = button(top, 0.082, 0.083, 0.016, '#4da3ff', { kind: 'automoves', cap: 'AUTO', label: 'AUTO: the AI DJ makes its own moves on / off' }, false);
+  const goB = button(top, 0.106, 0.083, 0.016, '#4da3ff', { kind: 'bfxgo', cap: 'GO', label: 'GO: play the beat FX on the screen' }, false);
   const brass = knob(top, 0.094, 0.117, 0.0105, { kind: 'range', sel: '#brass-level', min: 0, max: 150, label: 'Horn & brass level (drag up or down)' }, 0xe8c26a);
-  const rec = button(top, 0.08, 0.164, 0.018, '#ff3b30', { kind: 'rec', label: 'Record the set' });
-  const mixBtn = button(top, 0.106, 0.164, 0.022, '#ff3fa4', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
+  const rec = button(top, 0.08, 0.164, 0.018, '#ff3b30', { kind: 'rec', cap: 'REC', label: 'Record the set' });
+  const mixBtn = button(top, 0.106, 0.164, 0.022, '#ff3fa4', { kind: 'mix', cap: 'MIX', label: 'Mix now: the AI DJ mixes into the next song' });
   const xf = fader(top, 0, 0.19, 0.08, true, V('xf', 'Crossfader: left = deck A only, right = deck B only, middle = both (drag; double-click resets)', 'h'));
 
   // ---------- the studio: a dark backdrop with a soft glow in the DJ type's colours, and a floor ----------
@@ -1345,6 +1334,7 @@ export async function create(o) {
   const fitV = new THREE.Vector3();
   const fitTop = new THREE.Vector3(0, 0.006, -scrLen / 2);
   const fitFront = new THREE.Vector3(0, 0, AD / 2 + 0.012);
+  const fitSide = new THREE.Vector3(AW / 2 + 0.01, 0, AD / 2);
   let lastShift = -1;
   let hyWasOn = false;
   let centreKey = '';
@@ -1562,16 +1552,19 @@ export async function create(o) {
     // view (step back a little if it would not)
     const ch = renderer.domElement.clientHeight || 1;
     if (camera.view && camera.view.enabled) camera.clearViewOffset(); // measure without last frame's shift
-    let k = camera.aspect < 1.2 ? 1.25 : 1, shift = 0;
-    for (let i = 0; i < 10; i++) {
+    // start close and step back until the whole unit fits: as big as the window allows
+    let k = (camera.aspect < 1.2 ? 1.25 : 1) * 0.72, shift = 0;
+    const cwid = renderer.domElement.clientWidth || 1;
+    for (let i = 0; i < 16; i++) {
       const dist = DIST * k;
       camera.position.set(TARGET.x + Math.sin(yaw) * Math.cos(pitch) * dist, TARGET.y + Math.sin(pitch) * dist, TARGET.z + Math.cos(yaw) * Math.cos(pitch) * dist);
       camera.lookAt(TARGET);
       camera.updateMatrixWorld();
       const py = (o, v) => (1 - fitV.copy(v).applyMatrix4(o.matrixWorld).project(camera).y) / 2 * ch;
       shift = Math.max(0, slotBottom + 14 - py(scrG, fitTop));
-      if (py(unit, fitFront) + shift < ch - 46) break;
-      k *= 1.06;
+      const sx = (1 + fitV.copy(fitSide).applyMatrix4(unit.matrixWorld).project(camera).x) / 2 * cwid;
+      if (py(unit, fitFront) + shift < ch - 40 && sx < cwid - 24) break;
+      k *= 1.04;
     }
     shift = Math.round(shift);
     lastShift = shift;
