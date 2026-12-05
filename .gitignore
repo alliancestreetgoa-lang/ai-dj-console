@@ -1,0 +1,18 @@
+# Installed packages
+node_modules
+
+# Secrets: the Anthropic key lives only in .env.local on the Mac
+.env
+.env.local
+.env.*.local
+
+# Downloaded free songs and the owner's own song files: never published
+cache
+music
+
+# Research notes, reports and handoff notes stay on the Mac (they quote other people's work)
+research_notes
+reports
+docs
+
+.DS_Store

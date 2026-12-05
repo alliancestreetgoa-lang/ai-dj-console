@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI DJ Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2715%27 fill=%27%2305060c%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%2300e5ff%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="orb o1" aria-hidden="true"></div><div class="orb o2" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand"><span class="logo"><i></i><i></i><i></i><i></i></span><b>AI DJ</b> CONSOLE</div>
+  <div class="pills">
+    <button class="pill go" id="go-console" title="Go to the decks, the mixer and the DJ pads">DJ console ↓</button>
+    <span class="pill" id="pill-ai" title="Set planner">Planner: checking…</span>
+    <label class="pill switch" id="ai-toggle-wrap" hidden><input type="checkbox" id="ai-toggle"> Use Claude</label>
+    <span class="pill mono" id="pill-bpm">— BPM</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">Fully automatic · eight DJ types · four kinds of music</p>
+    <h1>Pick a DJ. <span class="grad">The AI plays the set.</span></h1>
+    <p class="sub">Eight DJ types, each played the way the legends play it. Choose a type and the music starts at once: famous songs everyone knows, music the AI makes live, free songs to mix, or your own song files.</p>
+    <button class="btn big" id="btn-hero">▶ Start the music</button>
+  </section>
+
+  <section>
+    <h2 class="sec"><span>01</span> Choose your DJ type</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <h2 class="sec"><span>02</span> Choose the music</h2>
+    <div class="chips" id="source"></div>
+    <div class="opts" id="opts"></div>
+    <div id="atmos-wrap">
+      <h2 class="sec" style="margin-top:26px"><span>+</span> Atmosphere <em id="atmos-note"></em></h2>
+      <div class="chips" id="atmos"></div>
+    </div>
+  </section>
+
+  <section id="console" class="glass console">
+    <div class="console-head">
+      <h2 class="sec"><span>03</span> Live console <em id="set-name"></em></h2>
+      <div class="transport">
+        <button class="btn" id="btn-play">▶ Play</button>
+        <button class="btn ghost" id="btn-skip" disabled>Mix now ⏭</button>
+        <button class="btn ghost" id="btn-rec" disabled>● Record</button>
+        <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.85"></label>
+      </div>
+    </div>
+    <div class="quick" id="quick"><span>DJ type</span></div>
+    <div class="banner" id="banner"><b id="banner-t">Choose a DJ type to start</b><div class="bar"><i id="banner-p"></i></div></div>
+    <div class="decks">
+      <div class="deck" id="deck-A"></div>
+      <div class="mixer">
+        <div class="yt-slot" id="yt-slot"><span>A famous song plays here, in YouTube's own player.</span></div>
+        <canvas id="scope" width="360" height="120" title="The sound the AI DJ is making"></canvas>
+        <div class="knobs">
+          <div class="kn" data-k="A-low"><i></i><small>LOW A</small></div>
+          <div class="kn" data-k="A-hp"><i></i><small>FILTER A</small></div>
+          <div class="kn" data-k="B-hp"><i></i><small>FILTER B</small></div>
+          <div class="kn" data-k="B-low"><i></i><small>LOW B</small></div>
+        </div>
+        <div class="xf"><span>A</span><div class="xf-track"><i id="xf"></i></div><span>B</span></div>
+        <div class="beats" id="beats"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="deck" id="deck-B"></div>
+    </div>
+    <div class="pads" id="pads"><div class="pads-head"><span>DJ pads</span><small>Click a pad, or press its key. Pads play over whatever is on; the DJ moves (keys 1 to 6) work on the famous song that is playing.</small></div></div>
+    <p class="hint yt-hint">Famous songs play in YouTube's own player, the screen in the middle. The AI DJ works the way the world's top DJs do: while a song plays it rides the fader (chops, build-ups and drops, cuts with drum fills, loop rolls, reloads, beat breaks, horns and other effects), gives every song a different amount of time, and leaves each song in a different way (its beat break, a long blend, a build-up, a quick cut, a brake stop, a wind-up, a loop roll, an echo out, a spin-back). It uses only YouTube's own player controls: volume, jumping to a moment of the song, and playing speed. YouTube lets only one of its players play at a time and does not let an app reshape its sound, so two famous songs are never layered; for that, choose AI-generated music, free songs or your own songs. YouTube may show adverts; the AI DJ leaves them alone.</p>
+    <div class="under">
+      <div class="panel"><h3>What the AI DJ is doing</h3><ul id="log" class="log"></ul></div>
+      <div class="panel"><h3>Set list &amp; energy</h3><svg id="energy" viewBox="0 0 400 110" preserveAspectRatio="none"></svg><ol id="setlist" class="setlist"></ol><p class="nextup" id="nextup"></p></div>
+    </div>
+  </section>
+
+  <section id="profile" class="profile"></section>
+</main>
+
+<footer>AI-generated music is made on this computer in real time. Famous songs are played by YouTube's embedded player and are not downloaded; by playing them you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> applies to the player. Free songs come from the Internet Archive netlabels collection under Creative Commons licences; each song's artist and licence is shown in the set list. Your own songs stay on this computer. Styles are inspired by how famous DJs play; this app is not connected to any of them.</footer>
+<div class="yt-box" id="yt-box" hidden><div id="yt-player"></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
