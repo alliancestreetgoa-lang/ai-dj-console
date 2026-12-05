@@ -835,13 +835,59 @@ export class Engine {
       cc[i] = Math.sign(x) * (ax <= 0.8 ? ax : 0.8 + 0.15 * Math.tanh((ax - 0.8) / 0.15));
     }
     ceil.curve = cc;
-    this.pre.connect(comp).connect(this.master).connect(lim).connect(limTrim).connect(ceil).connect(this.analyser).connect(c.destination);
+    // the listener's colour FX (the 3D console's SOUND COLOR FX): a filter, a noise sweep, an echo and a crusher, all
+    // neutral until the COLOR knob is turned
+    const C = (this.colourFx = { type: 'filter', v: 0.5 });
+    C.hp = c.createBiquadFilter();
+    C.hp.type = 'highpass';
+    C.hp.frequency.value = 20;
+    C.hp.Q.value = 0.9;
+    C.lp = c.createBiquadFilter();
+    C.lp.type = 'lowpass';
+    C.lp.frequency.value = 20000;
+    C.lp.Q.value = 0.9;
+    C.dry = c.createGain();
+    C.wet = c.createGain();
+    C.wet.gain.value = 0;
+    C.crush = c.createWaveShaper();
+    const kn = 1024, kc = new Float32Array(kn);
+    for (let i = 0; i < kn; i++) {
+      const x = (i / (kn - 1)) * 2 - 1;
+      kc[i] = Math.round(Math.tanh(x * 3) * 6) / 6; // driven and cut to a few steps: a hard, lo-fi crunch
+    }
+    C.crush.curve = kc;
+    C.echoSend = c.createGain();
+    C.echoSend.gain.value = 0;
+    C.echo = c.createDelay(2);
+    C.echoFb = c.createGain();
+    C.echoFb.gain.value = 0.5;
+    const elp = c.createBiquadFilter();
+    elp.type = 'lowpass';
+    elp.frequency.value = 4000;
+    C.noise = c.createGain();
+    C.noise.gain.value = 0;
+    C.noiseF = c.createBiquadFilter();
+    C.noiseF.type = 'bandpass';
+    C.noiseF.Q.value = 1.2;
+    C.noiseF.frequency.value = 2000;
+    this.pre.connect(C.hp).connect(C.lp);
+    C.lp.connect(C.dry).connect(comp);
+    C.lp.connect(C.crush).connect(C.wet).connect(comp);
+    C.lp.connect(C.echoSend).connect(C.echo).connect(elp).connect(C.echoFb).connect(C.echo);
+    elp.connect(comp);
+    C.noiseF.connect(C.noise).connect(comp);
+    comp.connect(this.master).connect(lim).connect(limTrim).connect(ceil).connect(this.analyser).connect(c.destination);
     this.recDest = c.createMediaStreamDestination();
     ceil.connect(this.recDest);
     // noise
     const nb = (this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate));
     const d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const ns = c.createBufferSource();
+    ns.buffer = nb;
+    ns.loop = true;
+    ns.connect(this.colourFx.noiseF);
+    ns.start();
     // delay bus
     this.delay = c.createDelay(2);
     this.delayFb = c.createGain();
@@ -903,7 +949,14 @@ export class Engine {
     d.bassBus.connect(d.pump);
     d.musicBus.connect(d.pump);
     d.pump.connect(d.low);
-    d.low.connect(d.high).connect(d.hp).connect(d.lp).connect(d.out).connect(this.pre);
+    // the listener's own channel strip (the 3D console's mixer): trim, three-band EQ, filter, echo and reverb sends,
+    // the channel fader, the crossfader and an on / off switch. All neutral until touched, after the AI's own mix.
+    const u = (d.user = { trim: g(), low: bq('lowshelf', 150), mid: bq('peaking', 1000, 0.8), hi: bq('highshelf', 5000), hp: bq('highpass', 20, 0.9), lp: bq('lowpass', 20000, 0.9), fader: g(), xf: g(), on: g(), echo: g(), rev: g() });
+    u.echo.gain.value = 0;
+    u.rev.gain.value = 0;
+    d.low.connect(d.high).connect(d.hp).connect(d.lp).connect(d.out).connect(u.trim).connect(u.low).connect(u.mid).connect(u.hi).connect(u.hp).connect(u.lp).connect(u.fader).connect(u.xf).connect(u.on).connect(this.pre);
+    u.lp.connect(u.echo).connect(this.delayIn);
+    u.lp.connect(u.rev).connect(this.reverb);
     d.lp.connect(d.send).connect(this.delayIn);
     d.musicBus.connect(d.rev).connect(this.reverb);
     return d;
@@ -920,6 +973,80 @@ export class Engine {
     this.set(d, 'lp', 20000, t);
     this.set(d, 'send', 0, t);
     this.set(d, 'music', 1, t);
+  }
+
+  // ---------- the listener's own mixer (the 3D console) ----------
+  // Every value is 0 to 1 the way the knob or fader shows it; 0.5 is the middle of a knob.
+  userSet(key, v) {
+    if (!this.ctx) return;
+    v = clamp(v, 0, 1);
+    const t = this.ctx.currentTime;
+    const ramp = (param, x) => param.setTargetAtTime(x, t, 0.03);
+    const db = (x) => Math.pow(10, x / 20);
+    const [deck, what] = key.split('-');
+    const d = this.decks[deck];
+    // an EQ knob: all the way down cuts the band out, all the way up lifts it 9 dB
+    const band = (x) => (x < 0.5 ? -40 * (0.5 - x) * 2 : (x - 0.5) * 2 * 9);
+    const filterTo = (hp, lp, x) => {
+      if (Math.abs(x - 0.5) < 0.03) {
+        ramp(hp.frequency, 20);
+        ramp(lp.frequency, 20000);
+      } else if (x < 0.5) {
+        ramp(hp.frequency, 20);
+        ramp(lp.frequency, 120 * Math.pow(20000 / 120, x / 0.5));
+      } else {
+        ramp(lp.frequency, 20000);
+        ramp(hp.frequency, 20 * Math.pow(6000 / 20, (x - 0.5) / 0.5));
+      }
+    };
+    if (d) {
+      const u = d.user;
+      if (what === 'trim') ramp(u.trim.gain, db((v - 0.5) * 24));
+      if (what === 'low' || what === 'mid' || what === 'hi') ramp(u[what].gain, band(v));
+      if (what === 'filter') filterTo(u.hp, u.lp, v);
+      if (what === 'echo') ramp(u.echo.gain, v * 0.9);
+      if (what === 'rev') ramp(u.rev.gain, v * 1.4);
+      if (what === 'fader') ramp(u.fader.gain, v * v);
+      if (what === 'on') ramp(u.on.gain, v ? 1 : 0);
+    }
+    if (key === 'xf') {
+      // both decks full in the middle, the far deck fading out towards either end
+      ramp(this.decks.A.user.xf.gain, clamp((1 - v) * 2, 0, 1));
+      ramp(this.decks.B.user.xf.gain, clamp(v * 2, 0, 1));
+    }
+    if (key === 'pads') ramp(this.fx.gain, v * 1.6);
+    if (key === 'live') ramp(this.hyBus.gain, v * 1.6);
+    if (key === 'tempo') this.tempoMul = 1 + (v - 0.5) * 0.16; // +/- 8 %, like a player's tempo fader
+    if (key === 'color') {
+      this.colourFx.v = v;
+      this.applyColour();
+    }
+  }
+  setColour(type) {
+    if (!this.ctx) return;
+    this.colourFx.type = type;
+    this.applyColour();
+  }
+  applyColour() {
+    const C = this.colourFx;
+    const t = this.ctx.currentTime;
+    const ramp = (param, x) => param.setTargetAtTime(x, t, 0.03);
+    const v = C.v, amt = Math.abs(v - 0.5) * 2;
+    const on = amt > 0.03;
+    // filter
+    if (C.type === 'filter' && on && v < 0.5) ramp(C.lp.frequency, 120 * Math.pow(20000 / 120, v / 0.5));
+    else ramp(C.lp.frequency, 20000);
+    if (C.type === 'filter' && on && v > 0.5) ramp(C.hp.frequency, 20 * Math.pow(6000 / 20, (v - 0.5) / 0.5));
+    else ramp(C.hp.frequency, 20);
+    // noise: white noise swept up (knob right) or down (knob left)
+    ramp(C.noise.gain, C.type === 'noise' && on ? amt * 0.18 : 0);
+    ramp(C.noiseF.frequency, v > 0.5 ? 1500 + amt * 9000 : 1500 - amt * 1200);
+    // echo: more echo the further the knob turns; shorter echoes to the right
+    ramp(C.echoSend.gain, C.type === 'echo' && on ? amt * 0.8 : 0);
+    C.echo.delayTime.setTargetAtTime((60 / (this.bpm || 124)) * (v > 0.5 ? 0.5 : 0.75), t, 0.05);
+    // crush
+    ramp(C.wet.gain, C.type === 'crush' && on ? amt : 0);
+    ramp(C.dry.gain, C.type === 'crush' && on ? 1 - amt * 0.7 : 1);
   }
 
   setVolume(v) {
@@ -1194,7 +1321,7 @@ export class Engine {
     const c = this.ctx;
     while (this.nextTime < c.currentTime + 0.14) {
       this.step(this.nextTime);
-      this.nextTime += 60 / this.bpm / 4;
+      this.nextTime += 60 / (this.bpm * (this.tempoMul || 1)) / 4;
       this.g++;
     }
   }
@@ -1832,8 +1959,8 @@ export class Engine {
   padTime() {
     const c = this.ctx;
     const now = c.currentTime;
-    if (!(this.playing || this.br)) return now + 0.004;
-    const sd = 60 / this.bpm / 4;
+    if (!(this.playing || this.br) || this.quantize === false) return now + 0.004;
+    const sd = 60 / (this.bpm * (this.tempoMul || 1)) / 4;
     const sNow = this.g - (this.nextTime - now) / sd; // now, in steps of the beat grid
     const last = Math.floor(sNow / 4) * 4; // a beat is every fourth step
     const tLast = this.nextTime - (this.g - last) * sd;

@@ -516,6 +516,18 @@ export async function create(o) {
   // --- the all-in-one unit: two decks, a two-channel mixer and a screen in the middle, laid out like the club
   // all-in-one players (about 720 x 420 mm; drawn 1.3 times life size so it fills the booth). Sizes mirror
   // tools/blender/build_console.py (UNITS["AIO"], AIO). ---
+  // what the listener has set on the unit's own mixer (sent to engine.userSet); 0.5 is a knob's middle
+  const VAL_DEF = { 'A-trim': 0.5, 'A-hi': 0.5, 'A-mid': 0.5, 'A-low': 0.5, 'A-filter': 0.5, 'A-echo': 0, 'A-rev': 0, 'A-fader': 1, 'A-on': 1, 'B-trim': 0.5, 'B-hi': 0.5, 'B-mid': 0.5, 'B-low': 0.5, 'B-filter': 0.5, 'B-echo': 0, 'B-rev': 0, 'B-fader': 1, 'B-on': 1, xf: 0.5, tempo: 0.5, color: 0.5, pads: 0.5, live: 0.5 };
+  const vals = { ...VAL_DEF };
+  let valsSent = false;
+  const setVal = (key, v) => {
+    vals[key] = clamp(v);
+    if (engine.ctx) engine.userSet(key, vals[key]);
+  };
+  const V = (key, label, dir = 'v') => ({ kind: 'val', key, label, dir });
+  let colourType = 'filter';
+  let bfx = 1; // the beat FX the arrows choose (an index into the DJ moves)
+  const famV = () => window.__dj && window.__dj.fam;
   const AW = 0.72, AD = 0.42, AHF = 0.05, AHB = 0.072, AIO_SCALE = 1.3;
   const AIO = { hood_d: 0.072, hood_up: 0.016, hood_w: 0.236, deck_x: 0.24, scr_w: 0.238, scr_front: 0.165, scr_lift: 0.012, scr_back_up: 0.058 };
   const topH = (z) => AHF + ((AHB - AHF) * (AD / 2 - z)) / AD; // height of the main top at three z (front +AD/2)
@@ -560,15 +572,15 @@ export async function create(o) {
     }
     for (const n of ['A', 'B']) {
       const cx = DECK_X[n];
-      label(x, 'IN / 4BEAT', X(cx - 0.095), Z(-0.131), 9);
-      label(x, 'OUT', X(cx - 0.068), Z(-0.131), 9);
-      label(x, 'RELOOP/EXIT', X(cx - 0.032), Z(-0.131), 9);
-      label(x, 'CUE/LOOP', X(cx + 0.01), Z(-0.131), 9);
-      label(x, 'DELETE', X(cx + 0.05), Z(-0.131), 9);
-      label(x, 'MEMORY', X(cx + 0.085), Z(-0.131), 9);
-      label(x, 'SLIP', X(cx + 0.098), Z(-0.094), 9);
+      label(x, 'LOOP ROLL', X(cx - 0.095), Z(-0.131), 8);
+      label(x, 'CHOP', X(cx - 0.068), Z(-0.131), 9);
+      label(x, 'RELOAD', X(cx - 0.032), Z(-0.131), 9);
+      label(x, 'BREAK · CUT', X(cx + 0.01), Z(-0.131), 8);
+      label(x, 'STOP FX', X(cx + 0.05), Z(-0.131), 9);
+      label(x, 'BUILD', X(cx + 0.085), Z(-0.131), 9);
+      label(x, 'VOICE', X(cx + 0.098), Z(-0.094), 9);
       label(x, 'QUANTIZE', X(cx + 0.098), Z(-0.058), 8, 700, '#ff6060');
-      label(x, 'SKIP', X(cx - 0.106), Z(-0.094), 9);
+      label(x, 'NEXT', X(cx - 0.106), Z(-0.094), 9);
       label(x, 'SHIFT', X(cx - 0.1), Z(0.043), 9);
       label(x, 'CUE', X(cx - 0.096), Z(0.072), 9, 700);
       label(x, 'PLAY / PAUSE', X(cx - 0.096), Z(0.123), 8, 700);
@@ -602,15 +614,17 @@ export async function create(o) {
       x.fillStyle = 'rgba(201,206,216,.5)';
       for (let k = 0; k <= 8; k++) x.fillRect(X(cx - 0.012), Z(0.12 + k * 0.006) - 1, 0.004 * PX, 2);
     }
-    label(x, 'FILTER', X(-0.094), Z(-0.037), 9);
+    label(x, 'COLOR', X(-0.094), Z(-0.037), 9);
     label(x, 'SOUND COLOR FX', X(-0.094), Z(0.013), 8, 700);
-    label(x, 'HEADPHONES', X(-0.094), Z(0.08), 9, 700);
-    label(x, 'MIXING', X(-0.094), Z(0.089), 8);
-    label(x, 'LEVEL', X(-0.094), Z(0.134), 8);
+    label(x, 'LEVELS', X(-0.094), Z(0.08), 9, 700);
+    label(x, 'PADS', X(-0.094), Z(0.089), 8);
+    label(x, 'LIVE', X(-0.094), Z(0.134), 8);
+    label(x, 'ON', X(-0.036), Z(0.0805), 7, 700);
+    label(x, 'ON', X(0.036), Z(0.0805), 7, 700);
     label(x, 'MASTER', X(0.094), Z(-0.037), 9, 700);
     label(x, 'BEAT FX', X(0.094), Z(0.011), 9, 700);
     label(x, 'AUTO', X(0.082), Z(0.093), 7);
-    label(x, 'TAP', X(0.106), Z(0.093), 7);
+    label(x, 'GO', X(0.106), Z(0.093), 7);
     label(x, 'BRASS LEVEL', X(0.094), Z(0.1), 8);
     label(x, 'REC', X(0.08), Z(0.15), 8, 700, '#ff8080');
     label(x, 'MIX NOW', X(0.106), Z(0.147), 8, 700);
@@ -630,11 +644,11 @@ export async function create(o) {
         label(x, 'AI DJ', X(-0.058), Z(0.004), 30, 800, '#ffffff');
         label(x, 'CONSOLE', X(-0.058), Z(0.019), 11, 600);
       } else label(x, 'AIO-15', X(0.058), Z(0.004), 30, 800, '#ffffff');
-      ['BEAT', 'FILTER', 'LEVEL'].forEach((t, i) => label(x, t, X(-sx * (0.09 - i * 0.034)), Z(0.024), 8));
+      ['ECHO', 'FILTER', 'REVERB'].forEach((t, i) => label(x, t, X(-sx * (0.09 - i * 0.034)), Z(0.024), 8));
     });
-    [0, 1, 2].forEach((i) => {
-      const k = knob(g, -sx * (0.09 - i * 0.034), -0.004, 0.0095);
-      k.set([0.5, 0.65, 0.8][i]);
+    [['echo', 'echo on its own music'], ['filter', 'filter: left = low-pass, right = high-pass'], ['rev', 'reverb on its own music']].forEach(([what, desc], i) => {
+      const k = knob(g, -sx * (0.09 - i * 0.034), -0.004, 0.0095, V(`${n}-${what}`, `Deck ${n} ${desc} (drag up or down; double-click resets)`));
+      k.key = `${n}-${what}`;
       hoodKnobs.push(k);
     });
   }
@@ -741,25 +755,29 @@ export async function create(o) {
       ring.position.y = 0.007;
       jog.add(ring, platter, ledRing, edgeRing);
     }
-    platter.userData.ctl = { kind: 'jog', deck: n, label: `Deck ${n} jog wheel: it turns with the song` };
+    platter.userData.ctl = { kind: 'jog', deck: n, label: `Deck ${n} jog wheel: click to scratch; drag left or right to move back or forward in a YouTube song` };
     pickables.push(platter);
     // buttons along the top of the deck, by the strip
     const bz = -0.12;
-    const loopIn = button(top, cx - 0.095, bz, 0.016, '#ffb020', null);
-    const loopOut = button(top, cx - 0.068, bz, 0.016, '#ffb020', null);
-    button(top, cx - 0.032, bz, 0.011, '#4da3ff', null);
-    button(top, cx + 0.002, bz, 0.009, '#4da3ff', null);
-    button(top, cx + 0.018, bz, 0.009, '#4da3ff', null);
-    button(top, cx + 0.05, bz, 0.02, '#cfd6e4', null, false);
-    button(top, cx + 0.085, bz, 0.02, '#cfd6e4', null, false);
-    button(top, cx - 0.106, -0.082, 0.012, '#cfd6e4', null);
-    button(top, cx + 0.098, -0.082, 0.012, '#cfd6e4', null);
-    button(top, cx + 0.098, -0.046, 0.012, '#ff3b30', null);
+    const mv = (id) => {
+      const m = MOVES.find((x) => x[0] === id);
+      return { kind: 'move', id, label: `DJ move: ${m[1]} (key ${m[2]})` };
+    };
+    const loopIn = button(top, cx - 0.095, bz, 0.016, '#ffb020', mv('roll'));
+    const loopOut = button(top, cx - 0.068, bz, 0.016, '#ffb020', mv('chop'));
+    button(top, cx - 0.032, bz, 0.011, '#4da3ff', mv('reload'));
+    button(top, cx + 0.002, bz, 0.009, '#4da3ff', mv('brk'));
+    button(top, cx + 0.018, bz, 0.009, '#4da3ff', mv('cutfill'));
+    const stopFx = button(top, cx + 0.05, bz, 0.02, '#cfd6e4', { kind: 'stopfx', label: 'Stop every pad sound that is playing' }, false);
+    button(top, cx + 0.085, bz, 0.02, '#cfd6e4', mv('build'), false);
+    button(top, cx - 0.106, -0.082, 0.012, '#cfd6e4', { kind: 'mix', label: 'Next song: the AI DJ mixes into it now' });
+    const voiceB = button(top, cx + 0.098, -0.082, 0.012, '#cfd6e4', { kind: 'voice', label: 'DJ voice on / off (short shouts and countdowns)' });
+    const quantB = button(top, cx + 0.098, -0.046, 0.012, '#ff3b30', { kind: 'quant', label: 'Quantize on / off: pads wait for the next beat, or sound at once' });
     const shift = button(top, cx - 0.1, 0.055, 0.018, '#ffffff', { kind: 'shift', label: 'Shift: the next pad you press stops instead' }, false);
     shiftBtns.push(shift);
     const cue = button(top, cx - 0.096, 0.094, 0.032, '#ff9a1a', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
     const play = button(top, cx - 0.096, 0.146, 0.034, '#2bff7a', { kind: 'play', label: 'Play / Stop the set' });
-    const tempo = fader(top, cx + 0.098, 0.081, 0.15, false, { kind: 'tempo', label: 'Tempo: shows the speed the AI DJ has set' });
+    const tempo = fader(top, cx + 0.098, 0.081, 0.15, false, V('tempo', 'Tempo +/- 8 % for the AI\'s own music, beats and live instruments (YouTube songs keep their speed; double-click resets)'));
     // pad pages: four mode buttons over the pads choose what the eight pads do
     const pages = PAGES[n].map(([pname, items], p) => {
       const g = new THREE.Group();
@@ -774,7 +792,7 @@ export async function create(o) {
       return { name: pname, g, meshes };
     });
     const modes = PAGES[n].map(([pname], p) => button(top, padX(cx, p), MODE_Z, 0.03, '#3d7bff', { kind: 'page', deck: n, p, label: `Pads: ${pname[0] + pname.slice(1).toLowerCase()}` }, false));
-    decks[n] = { cx, platter, disp, dispT, ledRing, edgeRing, play, cue, tempo, loopIn, loopOut, pages, modes, page: 0, key: '', modeLit: [] };
+    decks[n] = { cx, platter, disp, dispT, ledRing, edgeRing, play, cue, tempo, loopIn, loopOut, stopFx, voiceB, quantB, pages, modes, page: 0, key: '', modeLit: [] };
   }
   function setPage(n, p) {
     const D = decks[n];
@@ -800,19 +818,22 @@ export async function create(o) {
   const CH = [-0.036, 0.036];
   const mk = {};
   CH.forEach((cx, i) => {
+    const n = i ? 'B' : 'A';
+    const what = { trim: 'gain', hi: 'treble (all the way down cuts it out)', mid: 'mids (all the way down cuts them out)', low: 'bass (all the way down cuts it out)' };
     ['trim', 'hi', 'mid', 'low'].forEach((t, k) => {
-      const kk = knob(top, cx, -0.027 + k * 0.03, 0.0095);
-      kk.set(t === 'trim' ? 0.6 : 0.5);
+      const kk = knob(top, cx, -0.027 + k * 0.03, 0.0095, V(`${n}-${t}`, `Channel ${i + 1} ${what[t]}, on the AI's own music (drag; double-click resets)`));
+      kk.key = `${n}-${t}`;
       mk[i + t] = kk;
     });
-    mk[i + 'cue'] = button(top, cx, 0.093, 0.02, '#ff9a1a', null, false);
-    mk[i + 'fader'] = fader(top, cx, 0.144, 0.05, false);
+    mk[i + 'cue'] = button(top, cx, 0.093, 0.02, '#ff9a1a', { kind: 'chon', key: `${n}-on`, label: `Channel ${i + 1} on / off` }, false);
+    mk[i + 'fader'] = fader(top, cx, 0.144, 0.05, false, V(`${n}-fader`, `Channel ${i + 1} fader: its level, YouTube songs included (drag up or down)`));
   });
   const chMeter = [meter(top, -0.0135, -0.04, 0.07, 14, 0.004), meter(top, 0.0135, -0.04, 0.07, 14, 0.004)];
   const masterL = meter(top, -0.0045, -0.04, 0.07, 14, 0.004);
   const masterR = meter(top, 0.0045, -0.04, 0.07, 14, 0.004);
-  const filterK = knob(top, -0.094, -0.022, 0.0105, null, 0x9aa3b5);
-  const fxBtns = ['FILTER', 'NOISE', 'ECHO', 'PITCH'].map((t, i) => button(top, -0.106 + (i % 2) * 0.024, 0.03 + Math.floor(i / 2) * 0.023, 0.02, '#4da3ff', null, false));
+  const filterK = knob(top, -0.094, -0.022, 0.0105, V('color', 'COLOR: turns the chosen sound colour effect left or right, on the AI\'s own music and pads (double-click resets)'), 0x9aa3b5);
+  const COLOURS = ['filter', 'noise', 'echo', 'crush'];
+  const fxBtns = ['FILTER', 'NOISE', 'ECHO', 'CRUSH'].map((t, i) => button(top, -0.106 + (i % 2) * 0.024, 0.03 + Math.floor(i / 2) * 0.023, 0.02, '#4da3ff', { kind: 'colour', type: COLOURS[i], label: `Sound colour: ${t.toLowerCase()} (then turn COLOR)` }, false));
   {
     // names on the sound colour buttons
     const c = mkCanvas(0.06 * PX, 0.06 * PX);
@@ -821,25 +842,25 @@ export async function create(o) {
     x.textBaseline = 'middle';
     x.font = '700 15px "Helvetica Neue", Arial, sans-serif';
     x.fillStyle = '#ffffff';
-    ['FILTER', 'NOISE', 'ECHO', 'PITCH'].forEach((t, i) => x.fillText(t, (0.018 + (i % 2) * 0.024) * PX, (0.0185 + Math.floor(i / 2) * 0.023) * PX));
+    ['FILTER', 'NOISE', 'ECHO', 'CRUSH'].forEach((t, i) => x.fillText(t, (0.018 + (i % 2) * 0.024) * PX, (0.0185 + Math.floor(i / 2) * 0.023) * PX));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.06), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.set(-0.094, 0.0095, 0.0415);
     top.add(m);
   }
-  knob(top, -0.094, 0.103, 0.0095).set(0.4);
-  knob(top, -0.094, 0.15, 0.0095).set(0.6);
+  const padsK = knob(top, -0.094, 0.103, 0.0095, V('pads', 'Level of the pads and the AI DJ\'s own sounds (double-click resets)'));
+  const liveK = knob(top, -0.094, 0.15, 0.0095, V('live', 'Level of the live instruments (Hybrid DJ; double-click resets)'));
   const master = knob(top, 0.094, -0.022, 0.0105, { kind: 'range', sel: '#vol', min: 0, max: 1, label: 'Master volume (drag up or down)' });
   const fxScr = screen(top, 0.094, 0.034, 0.042, 0.022, 336, 176);
   const beatLeds = [0, 1, 2, 3].map((i) => button(top, 0.082 + i * 0.008, 0.052, 0.005, '#ffffff', null, false));
-  button(top, 0.082, 0.065, 0.016, '#cfd6e4', null, false);
-  button(top, 0.106, 0.065, 0.016, '#cfd6e4', null, false);
-  button(top, 0.082, 0.083, 0.016, '#4da3ff', null, false);
-  button(top, 0.106, 0.083, 0.016, '#4da3ff', null, false);
+  button(top, 0.082, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: -1, label: 'Beat FX: choose (back)' }, false);
+  button(top, 0.106, 0.065, 0.016, '#cfd6e4', { kind: 'bfx', d: 1, label: 'Beat FX: choose (next)' }, false);
+  const autoB = button(top, 0.082, 0.083, 0.016, '#4da3ff', { kind: 'automoves', label: 'AUTO: the AI DJ makes its own moves on / off' }, false);
+  const goB = button(top, 0.106, 0.083, 0.016, '#4da3ff', { kind: 'bfxgo', label: 'GO: play the beat FX on the screen' }, false);
   const brass = knob(top, 0.094, 0.117, 0.0105, { kind: 'range', sel: '#brass-level', min: 0, max: 150, label: 'Horn & brass level (drag up or down)' }, 0xe8c26a);
   const rec = button(top, 0.08, 0.164, 0.018, '#ff3b30', { kind: 'rec', label: 'Record the set' });
   const mixBtn = button(top, 0.106, 0.164, 0.022, '#ff3fa4', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
-  const xf = fader(top, 0, 0.19, 0.08, true, { kind: 'xf', label: 'Crossfader: follows the mix' });
+  const xf = fader(top, 0, 0.19, 0.08, true, V('xf', 'Crossfader: left = deck A only, right = deck B only, middle = both (drag; double-click resets)', 'h'));
 
   // ---------- the studio: a dark backdrop with a soft glow in the DJ type's colours, and a floor ----------
   const glowU = { uC1: { value: new THREE.Color(0x00e5ff) }, uC2: { value: new THREE.Color(0x7c4dff) }, uL: { value: 0 }, uT: { value: 0 } };
@@ -1138,6 +1159,19 @@ export async function create(o) {
     if (ctl.kind === 'rec' && !$('#btn-rec').disabled) $('#btn-rec').click();
     if (ctl.kind === 'shift') shiftLatch = !shiftLatch;
     if (ctl.kind === 'page') setPage(ctl.deck, ctl.p);
+    if (ctl.kind === 'val') return { val: true, ctl, start: vals[ctl.key], x: e.clientX, y: e.clientY };
+    if (ctl.kind === 'jog') return { jog: true, ctl, x: e.clientX, moved: 0 };
+    if (ctl.kind === 'chon') setVal(ctl.key, vals[ctl.key] ? 0 : 1);
+    if (ctl.kind === 'colour') {
+      colourType = ctl.type;
+      if (engine.ctx) engine.setColour(ctl.type);
+    }
+    if (ctl.kind === 'stopfx' && ui.stopPads) ui.stopPads();
+    if (ctl.kind === 'voice' && ui.toggleVoice) ui.toggleVoice();
+    if (ctl.kind === 'quant') engine.quantize = engine.quantize === false;
+    if (ctl.kind === 'automoves' && ui.toggleMoves) ui.toggleMoves();
+    if (ctl.kind === 'bfx') bfx = (bfx + ctl.d + MOVES.length) % MOVES.length;
+    if (ctl.kind === 'bfxgo') ui.djMove(MOVES[bfx][0]);
     if (ctl.kind === 'range' && sel) {
       const start = (+sel.value - ctl.min) / (ctl.max - ctl.min);
       return { drag: true, sel, start, y: e.clientY, ctl };
@@ -1174,6 +1208,17 @@ export async function create(o) {
   });
   canvas.addEventListener('pointermove', (e) => {
     const h = held.get(e.pointerId);
+    if (h && h.val) {
+      const v = clamp(h.start + (h.ctl.dir === 'h' ? (e.clientX - h.x) / 200 : (h.y - e.clientY) / 160));
+      setVal(h.ctl.key, v);
+      showTip(e, h.ctl.label.replace(/\s*\(.*\)$/, '') + ': ' + Math.round(v * 100) + '%');
+      return;
+    }
+    if (h && h.jog) {
+      h.moved = e.clientX - h.x;
+      showTip(e, h.moved > 0 ? 'Forward ' + Math.round(h.moved / 12) + ' s' : 'Back ' + Math.round(-h.moved / 12) + ' s');
+      return;
+    }
     if (h && h.drag) {
       const v = clamp(h.start + (h.y - e.clientY) / 160);
       h.sel.value = String(h.ctl.min + v * (h.ctl.max - h.ctl.min));
@@ -1192,6 +1237,7 @@ export async function create(o) {
     const h = held.get(e.pointerId);
     if (h) {
       if (typeof h === 'function') h();
+      if (h.jog) jogRelease(h);
       held.delete(e.pointerId);
     }
     if (drag && drag.id === e.pointerId) drag = null;
@@ -1200,7 +1246,23 @@ export async function create(o) {
   canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('lostpointercapture', end);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('dblclick', () => {
+  // the jog wheel: a click scratches; a drag moves back or forward in a YouTube song (one second for every 12 px)
+  function jogRelease(h) {
+    ui.padDown('scratch');
+    setTimeout(() => ui.padUp('scratch'), 60);
+    const f = famV();
+    if (Math.abs(h.moved) < 8 || !f || !f.active || !f.player || !f.player.getCurrentTime) return;
+    try {
+      f.seek(f.player.getCurrentTime() + h.moved / 12);
+    } catch {}
+  }
+  canvas.addEventListener('dblclick', (e) => {
+    const m = pick(e);
+    const c = m && m.userData.ctl;
+    if (c && c.kind === 'val') {
+      setVal(c.key, VAL_DEF[c.key]);
+      return;
+    }
     view.ty = HOME.yaw;
     view.tp = HOME.pitch;
   });
@@ -1342,7 +1404,7 @@ export async function create(o) {
       D.cue.userData.ring.material.color.copy(D.cue.userData.color).multiplyScalar(d.on && !d.live ? 1.8 : 0.6);
       const rolling = hasCls('#mv-roll', 'lit');
       for (const b of [D.loopIn, D.loopOut]) b.userData.ring.material.color.copy(b.userData.color).multiplyScalar(rolling && d.live ? (Math.floor(beatPhase * 4) % 2 ? 2.4 : 0.3) : 0.9);
-      D.tempo.set(0.5);
+      D.tempo.set(vals.tempo);
       if (frameN % 30 === 0 || D.jogKey !== d.live + c1s) {
         D.jogKey = d.live + c1s;
         drawJog(n, d);
@@ -1354,28 +1416,37 @@ export async function create(o) {
       drawCentre(A, B, bpmText.replace('AI beat · ', ''), t, centreStatus);
     }
     // mixer: knobs and faders follow the classic console
-    mk['0low'].set(knobV('A-low'));
-    mk['0hi'].set(knobV('A-hp'));
-    mk['1low'].set(knobV('B-low'));
-    mk['1hi'].set(knobV('B-hp'));
-    mk['0mid'].set(0.5 + 0.05 * Math.sin(t * 0.5));
-    mk['1mid'].set(0.5 + 0.05 * Math.sin(t * 0.6 + 1));
-    filterK.set((knobV('A-hp') + knobV('B-hp')) / 2);
+    if (engine.ctx && !valsSent) {
+      valsSent = true;
+      for (const k in vals) engine.userSet(k, vals[k]);
+      engine.setColour(colourType);
+    }
+    for (const i of [0, 1]) for (const tk of ['trim', 'hi', 'mid', 'low']) mk[i + tk].set(vals[mk[i + tk].key]);
+    for (const k of hoodKnobs) k.set(vals[k.key]);
+    filterK.set(vals.color);
+    padsK.set(vals.pads);
+    liveK.set(vals.live);
     const padLit = (id) => hasCls('#pad-' + id, 'lit') || hasCls('#pad-' + id, 'hit');
     const anyPad = PAD_ROWS.some((r) => r[1].some((p) => padLit(p[0])));
     const fxOn = [Math.abs(knobV('A-hp') - 0.5) > 0.06 || Math.abs(knobV('B-hp') - 0.5) > 0.06, padLit('riser') || padLit('sweep') || padLit('laser'), anyPad, padLit('rewind') || padLit('scratch') || hasCls('#mv-reload', 'lit')];
-    fxBtns.forEach((b, i) => (b.material.emissiveIntensity = fxOn[i] ? 1.1 : 0.08));
-    mk['0fader'].set(A.on ? Math.max(0.15, A.level) : 0);
-    mk['1fader'].set(B.on ? Math.max(0.15, B.level) : 0);
-    mk['0cue'].material.emissiveIntensity = A.on && !A.live ? 1.2 : 0.1;
-    mk['1cue'].material.emissiveIntensity = B.on && !B.live ? 1.2 : 0.1;
+    fxBtns.forEach((b, i) => (b.material.emissiveIntensity = COLOURS[i] === colourType ? (Math.abs(vals.color - 0.5) > 0.03 ? 1.5 : 0.7) : 0.08 + (fxOn[i] ? 0.25 : 0)));
+    mk['0fader'].set(vals['A-fader']);
+    mk['1fader'].set(vals['B-fader']);
+    mk['0cue'].material.emissiveIntensity = vals['A-on'] ? 1.2 : 0.06;
+    mk['1cue'].material.emissiveIntensity = vals['B-on'] ? 1.2 : 0.06;
+    // YouTube songs: the live deck's fader, the crossfader and the on / off switch turn the song up or down
+    const fv = famV();
+    if (fv && fv.setUser && frameN % 4 === 0) {
+      const ln = B.live && !A.live ? 'B' : 'A';
+      const xg = ln === 'A' ? clamp((1 - vals.xf) * 2) : clamp(vals.xf * 2);
+      fv.setUser(vals[ln + '-fader'] * vals[ln + '-fader'] * xg * vals[ln + '-on']);
+    }
     const lvA = Math.max(A.live || A.level ? A.level : 0, engine.playing || engine.br ? level : 0);
     chMeter[0].set(lvA * (0.7 + 0.3 * onBeat));
     chMeter[1].set((B.live || B.level ? B.level : hy.on && playing ? level * 0.8 : 0) * (0.7 + 0.3 * onBeat));
     masterL.set(playing ? level * (0.75 + 0.25 * onBeat) : 0);
     masterR.set(playing ? level * (0.72 + 0.28 * Math.pow(1 - ((beatPhase + 0.06) % 1), 6)) : 0);
-    const xv = parseFloat(($('#xf') || { style: {} }).style.left);
-    xf.set(Number.isFinite(xv) ? xv / 100 : 0.5);
+    xf.set(vals.xf);
     master.set(+($('#vol') || { value: 0.85 }).value);
     const br = $('#brass-level');
     if (br) brass.set(+br.value / 150);
@@ -1392,7 +1463,7 @@ export async function create(o) {
       x.font = '700 30px "Helvetica Neue", Arial, sans-serif';
       x.textAlign = 'center';
       x.textBaseline = 'top';
-      x.fillText(anyPad ? '◂ ECHO ▸' : '◂ BEAT FX ▸', c.width / 2, 6);
+      x.fillText('◂ ' + MOVES[bfx][1].toUpperCase().slice(0, 12) + ' ▸', c.width / 2, 6);
       tt.needsUpdate = true;
     }
 
@@ -1431,6 +1502,14 @@ export async function create(o) {
       D.modes.forEach((b, p) => (b.material.emissiveIntensity = p === D.page ? 0.9 : D.modeLit[p] ? (Math.sin(t * 9) > 0 ? 0.9 : 0.08) : 0.08));
     }
     shiftBtns.forEach((b) => (b.material.emissiveIntensity = shiftLatch ? 2.5 : 0.15));
+    const ring = (b, on, hi = 2) => b.userData.ring.material.color.copy(b.userData.color).multiplyScalar(on ? hi : 0.18);
+    for (const D of Object.values(decks)) {
+      ring(D.voiceB, ui.voice && ui.voice());
+      ring(D.quantB, engine.quantize !== false);
+      D.stopFx.material.emissiveIntensity = anyPad ? 1.2 : 0.06;
+    }
+    autoB.material.emissiveIntensity = ui.movesOn && ui.movesOn() ? 1.2 : 0.06;
+    goB.material.emissiveIntensity = hasCls('#mv-' + MOVES[bfx][0], 'lit') ? 2.2 : 0.5;
     for (const b of beatLeds) b.position.y = b.userData.baseY;
     if (frameN % 10 === 0) {
       const lastPad = PAD_ROWS.flatMap((r) => r[1]).find((p) => hasCls('#pad-' + p[0], 'lit'));

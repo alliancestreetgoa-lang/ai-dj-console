@@ -431,7 +431,14 @@ function djPaceText(style) {
 }
 // A DJ move asked for by the listener (a button, or the keys 1 to 6).
 function djMove(id) {
-  if (app.source !== 'famous') return log('The DJ moves work on famous songs. Choose "Famous songs" under "Choose the music" (AI-generated music has its own build-ups and drops).');
+  if (app.source !== 'famous') {
+    // other music cannot be cut up the same way: the move plays as the nearest DJ sound over it instead
+    const pad = { chop: 'scratch', build: 'riser', cutfill: 'fill', roll: 'kickroll', reload: 'rewind', brk: 'sweep' }[id];
+    if (!pad || !engine.playing) return log('Start the music first: the DJ moves work on the song that is playing.');
+    padDown(pad);
+    setTimeout(() => padUp(pad), 80);
+    return log(`Your move on this music: ${pad === 'kickroll' ? 'a kick roll' : pad === 'fill' ? 'a drum fill' : 'a ' + pad} (the full DJ moves need famous songs).`);
+  }
   if (!fam.active || fam.waiting || !fam.cur) return log('Choose a DJ type first: the DJ moves work on the song that is playing.');
   moves.do(id, false);
 }
@@ -1140,6 +1147,7 @@ async function renderOpts() {
     [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.group === 'job' ? b.desc : b.like ? `like ${b.like}: ${b.desc}` : `${S.name} decides`])].forEach(([id, name, desc]) => {
       const chip = el('button', 'chip book' + (id === moves.book ? ' sel' : ''), `${esc(name)}<small>${esc(desc)}</small>`);
       chip.type = 'button';
+      chip.dataset.book = id;
       chip.addEventListener('click', () => {
         moves.set(id);
         store('book', id);
@@ -1470,7 +1478,28 @@ function frame(now) {
 
 // ---------- the 3D console ----------
 // The 3D booth is drawn over the same controls: they stay on the page (hidden) and keep doing all the work.
-window.__dj.ui = { padDown, padUp, padStop, djMove, hyPart, hyNote };
+// for the 3D console's extra buttons: the DJ voice, the AI DJ's own moves, stopping every pad
+let lastBook = 'auto';
+const uiExtra = {
+  voice: () => !!moves.voice,
+  toggleVoice() {
+    const chips = document.querySelectorAll('#voice .chip');
+    if (chips.length === 2) chips[moves.voice ? 1 : 0].click();
+    else moves.voice = !moves.voice;
+  },
+  movesOn: () => moves.book !== 'off',
+  toggleMoves() {
+    const want = moves.book === 'off' ? lastBook : 'off';
+    if (moves.book !== 'off') lastBook = moves.book;
+    const chip = document.querySelector(`.chip.book[data-book="${want}"]`);
+    if (chip) chip.click();
+    else moves.set(want);
+  },
+  stopPads() {
+    PAD_ROWS.forEach((r) => r[1].forEach((p) => padStop(p[0])));
+  },
+};
+window.__dj.ui = { padDown, padUp, padStop, djMove, hyPart, hyNote, ...uiExtra };
 let c3d = null;
 const homeSlot = () => $('.mixer').insertBefore($('#yt-slot'), $('#scope'));
 async function setView(v, quiet) {

@@ -109,7 +109,7 @@ export class Famous {
   setLevel(x) {
     this.level = Math.max(0, Math.min(1, x));
     try {
-      if (this.player && this.player.setVolume) this.player.setVolume(Math.round(this.volume * this.level));
+      if (this.player && this.player.setVolume) this.player.setVolume(Math.round(this.vol() * this.level));
     } catch {}
   }
   setRate(r) {
@@ -187,7 +187,7 @@ export class Famous {
     }
     // shuffle it, play it in a loop, and start on a random song
     p.unMute();
-    p.setVolume(this.volume);
+    p.setVolume(this.vol());
     p.setShuffle(true);
     p.setLoop(true);
     let started = null;
@@ -380,12 +380,12 @@ export class Famous {
         // the DJ's own beat could not start: a plain fade, then the next song
         for (let i = 1; i <= 8; i++) {
           this.level = 1 - i / 8;
-          p.setVolume(Math.round(this.volume * this.level));
+          p.setVolume(Math.round(this.vol() * this.level));
           await sleep(140);
           if (gone()) return false;
         }
         p.pauseVideo();
-        p.setVolume(this.volume);
+        p.setVolume(this.vol());
         this.goNext();
         return (done = true);
       }
@@ -399,7 +399,7 @@ export class Famous {
         const x = performance.now() - t0;
         if (x >= cut) break;
         this.level = Math.max(0, Math.min(1, plan.fade(Math.max(0, x / cut))));
-        const v = Math.round(this.volume * this.level);
+        const v = Math.round(this.vol() * this.level);
         if (v !== set) p.setVolume((set = v));
         await sleep(40);
         if (gone()) return false;
@@ -412,7 +412,7 @@ export class Famous {
       // 2. the DJ's beat plays alone. YouTube needs a moment to start a song, so the next one is asked for a little early.
       await sleep(t0 + end - Math.min(this.startLag, end - cut - 200) - performance.now());
       if (gone()) return false;
-      p.setVolume(this.volume); // the player is paused, so nothing is heard; whatever it plays next, an advert included, plays at the listener's own volume
+      p.setVolume(this.vol()); // the player is paused, so nothing is heard; whatever it plays next, an advert included, plays at the listener's own volume
       const started = new Promise((r) => (this.onStart = r));
       this.asked = performance.now();
       this.goNext();
@@ -430,7 +430,7 @@ export class Famous {
           this.level = 1;
           this.setRate(1);
           try {
-            p.setVolume(this.volume);
+            p.setVolume(this.vol());
             if (p.getPlayerState() === PAUSED) p.playVideo();
           } catch {}
         }
@@ -490,15 +490,27 @@ export class Famous {
     try {
       if (this.player && this.player.stopVideo) {
         this.player.stopVideo();
-        this.player.setVolume(this.volume); // a mix may have been turning the song down when the music was stopped
+        this.player.setVolume(this.vol()); // a mix may have been turning the song down when the music was stopped
         this.player.setPlaybackRate(1);
       }
     } catch {}
   }
 
+  // the listener's volume, times the level set on the 3D console's mixer (channel fader, crossfader, on / off)
+  vol() {
+    return this.volume * (this.user == null ? 1 : this.user);
+  }
+  setUser(x) {
+    x = Math.max(0, Math.min(1, x));
+    if (Math.abs(x - (this.user == null ? 1 : this.user)) < 0.005) return;
+    this.user = x;
+    try {
+      if (this.player && this.player.setVolume && this.snap && this.snap.state === 1) this.player.setVolume(Math.round(this.vol() * this.level));
+    } catch {}
+  }
   setVolume(v) {
     this.volume = Math.round(Math.max(0, Math.min(1, v)) * 100);
-    if (this.player && this.player.setVolume) this.player.setVolume(Math.round(this.volume * this.level));
+    if (this.player && this.player.setVolume) this.player.setVolume(Math.round(this.vol() * this.level));
   }
 
   // what the screen shows
