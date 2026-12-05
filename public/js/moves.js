@@ -41,7 +41,7 @@ export const MOVES = [
 ];
 const MOVE_TEXT = Object.fromEntries(MOVES.map(([id, , , text]) => [id, text]));
 const MOVE_LABEL = { chop: 'fader chops', build: 'build-up', cutfill: 'cut & fill', roll: 'loop roll', reload: 'reload', brk: 'beat break', shot: 'DJ effect' };
-const PAD_TEXT = { horn: 'an air horn', siren: 'a siren', laser: 'lasers', whistle: 'a whistle', scratch: 'a scratch', boom: 'a boom', sweep: 'a sweep down', drop808: 'an 808 drop', hatroll: 'a hat roll', kickroll: 'a kick roll' };
+const PAD_TEXT = { horn: 'an air horn', trumpet: 'a trumpet', fanfare: 'a trumpet fanfare', baraat: 'a baraat band', tutari: 'a tutari call', braam: 'a deep horn', rewind: 'a rewind', hardkick: 'hard kicks', siren: 'a siren', laser: 'lasers', whistle: 'a whistle', scratch: 'a scratch', boom: 'a boom', sweep: 'a sweep down', drop808: 'an 808 drop', hatroll: 'a hat roll', kickroll: 'a kick roll' };
 
 // The ways out of a song. kind: which of the engine's recipes carries the gap (see `recipe` in engine.js).
 // pre: the DJ first does something to the song itself, and the beat starts the moment the song is out.
@@ -69,6 +69,13 @@ const TYPE = {
   afro: { gap: 22, moves: { shot: 2.5, cutfill: 2.5, brk: 2.5, build: 1.5, chop: 0.5, roll: 1 }, ways: { classic: 4, long: 2, echo: 2, cut: 1, spinback: 1, brake: 1, rollout: 1 }, shots: ['whistle', 'horn', 'siren', 'boom'], drop: 'whistle' },
   bollywood: { gap: 20, moves: { cutfill: 3, shot: 3, build: 2.5, chop: 1, brk: 2, roll: 1 }, ways: { classic: 4, cut: 3, spinback: 2, brake: 1.5, echo: 1, build: 1, windup: 1 }, shots: ['horn', 'whistle', 'siren', 'boom', 'scratch'], drop: 'horn' },
   pop: { gap: 22, moves: { build: 3, cutfill: 2, chop: 1, shot: 2, roll: 1, brk: 1 }, ways: { classic: 3, cut: 2, build: 2, echo: 2, brake: 1, spinback: 1, windup: 1, rollout: 1 }, shots: ['horn', 'boom', 'sweep', 'laser', 'scratch'], drop: 'boom' },
+  trance: { gap: 28, voice: 0.1, moves: { build: 4, brk: 2, cutfill: 1, roll: 1, shot: 1, chop: 0.3 }, ways: { long: 4, classic: 3, build: 2, echo: 2, rollout: 1 }, shots: ['sweep', 'laser', 'boom'], drop: 'sweep' },
+  psytrance: { gap: 26, voice: 0.05, moves: { roll: 3, build: 3, brk: 1.5, cutfill: 1, shot: 1.5, chop: 0.3 }, ways: { long: 4, classic: 3, rollout: 2, echo: 2, build: 1 }, shots: ['laser', 'sweep', 'boom'], drop: 'laser' },
+  dubstep: { gap: 18, moves: { build: 4, cutfill: 2.5, shot: 2.5, brk: 1.5, chop: 1, roll: 1, reload: 2 }, ways: { cut: 3, build: 3, spinback: 2, brake: 1.5, echo: 1, classic: 1 }, shots: ['braam', 'siren', 'laser', 'boom'], drop: 'braam' },
+  hardstyle: { gap: 20, moves: { build: 4, shot: 2, cutfill: 2, roll: 1.5, brk: 1, chop: 0.5 }, ways: { build: 3, cut: 3, classic: 2, rollout: 1, windup: 1, brake: 1 }, shots: ['hardkick', 'laser', 'siren', 'boom'], drop: 'hardkick' },
+  lounge: { gap: 70, voice: 0, moves: { brk: 1, cutfill: 0.3 }, ways: { long: 5, classic: 3, echo: 2 }, shots: ['sweep'], drop: 'sweep' },
+  retro: { gap: 24, moves: { build: 2.5, cutfill: 2.5, shot: 1.5, brk: 1.5, roll: 1, chop: 0.5 }, ways: { classic: 4, echo: 2, cut: 2, spinback: 1, long: 1, build: 1 }, shots: ['whistle', 'horn', 'scratch', 'boom'], drop: 'boom' },
+  open: { gap: 18, moves: { cutfill: 3, shot: 3, build: 2, brk: 1.5, chop: 1.5, roll: 1 }, ways: { cut: 4, spinback: 2, echo: 2, classic: 2, brake: 1, build: 1, windup: 1 }, shots: ['horn', 'scratch', 'siren', 'drop808', 'boom'], drop: 'horn' },
 };
 
 // The ways of playing the listener can choose. Each is built from what one of the world's top five DJs is known for
@@ -93,11 +100,61 @@ export const BOOKS = {
   // Tomorrowland 2025: 34 songs in 78 minutes (about 2:08 each) and 29 layers on top, the most of the five; hard switches
   // on the drop; crowd commands built into the set ("Who is ready to jump", "1, 2, 3, jump", a countdown)
   mc: { name: 'Party MC', like: 'Dimitri Vegas & Like Mike', desc: 'crowd commands before every drop, horns, quick switches', gap: 16, secs: [115, 155], mix: [[0.2, 55, 75]], bars: 2, voice: 0.9, moves: { build: 5, shot: 3, chop: 1, cutfill: 2, brk: 1, roll: 0.5 }, ways: { build: 3, cut: 3, windup: 2, spinback: 1, brake: 1 }, shots: ['horn', 'siren', 'laser', 'boom', 'whistle'], drop: 'horn', shouts: ['Who is ready to jump?', 'One, two, three, jump!', 'Jump!', 'Hands up!', 'Make some noise!'] },
+
+  // ---- DJ jobs (group 'job'): how a working DJ plays, from the owner's list of DJ professions ----
+  // Club DJ: keeps a dance floor moving for hours; long smooth blends, few tricks, songs play longer.
+  club: { group: 'job', name: 'Club DJ', like: 'a club DJ', desc: 'long smooth blends, songs play longer, few tricks: the floor never stops', gap: 34, secs: [180, 260], mix: [[0.2, 120, 170]], bars: 4, voice: 0.05, moves: { brk: 2.5, build: 2, roll: 1, cutfill: 0.5, shot: 0.5, chop: 0.3 }, ways: { long: 5, classic: 3, echo: 1, build: 1 }, shots: ['sweep', 'boom'], drop: 'sweep' },
+  // Wedding DJ: the DJ is also the MC; crowd favourites, quick changes, announcements to the floor.
+  wedding: { group: 'job', name: 'Wedding DJ', like: 'a wedding DJ', desc: 'the DJ is also the MC: announcements to the floor, favourites, quick changes', gap: 20, secs: [80, 140], mix: [[0.25, 150, 210]], bars: 2, voice: 0.8, moves: { build: 3, shot: 3, cutfill: 2.5, brk: 1, chop: 0.5 }, ways: { cut: 3, classic: 3, build: 2, spinback: 1, echo: 1 }, shots: ['horn', 'whistle', 'boom', 'siren'], drop: 'horn', shouts: ['Everybody on the dance floor!', 'Make some noise for the happy couple!', 'All the family, on the floor!', 'Hands in the air!', 'Here we go!'], announce: { chance: 0.35, now: ['Everybody on the dance floor for {song}!', 'This one is for the happy couple. {song}!', "Next up, everybody's favourite: {song}!"] } },
+  // Radio DJ: says the name of every song over its intro and plays it nearly whole; only a short jingle between songs.
+  radio: { group: 'job', name: 'Radio DJ', like: 'a radio DJ', desc: 'says the name of every song as it starts, plays songs nearly whole, a short jingle between them', gap: 60, secs: [200, 290], bars: 2, voice: 0, moves: {}, ways: { cut: 4, echo: 1 }, shots: ['sweep'], drop: 'sweep', announce: { chance: 1, now: ['This is {song}.', 'Up now, {song}.', "Here's {song}."], back: ['That was {was}. And now, {song}.', 'That was {was}. Next up, {song}.'] } },
+  // Turntablist: scratches, fader cuts, spin-backs and brake stops; songs are cut short. Scratches are the instrument,
+  // so they are not rationed like the other sounds.
+  turntablist: { group: 'job', name: 'Turntablist', like: 'a turntablist', desc: 'scratches, fader cuts, spin-backs and brake stops; songs are cut short', gap: 13, secs: [60, 110], mix: [[0.2, 35, 55]], bars: 2, voice: 0, moves: { chop: 4, cutfill: 3, shot: 3, roll: 1.5, brk: 1 }, ways: { cut: 3, spinback: 3, brake: 2, echo: 1, classic: 1 }, shots: ['scratch', 'rewind', 'boom'], drop: 'scratch', free: ['scratch', 'rewind'] },
 };
+
+// A song's name as a DJ would say it. YouTube titles carry "(Official Video)", "| Lyrics", the film and the singers;
+// "Artist - Song" becomes "Song by Artist". Null when there is no name to say (a title in a script the voice cannot read).
+export function spokenTitle(title = '', by = '') {
+  let t = String(title).replace(/[\(\[\{][^)\]}]*[)\]}]/g, ' '); // (Official Video) [HD] {Lyrics}
+  t = t.split(/\s[|•·]\s|\s\/\/\s|\|/)[0]; // "Song | Film | Singers"
+  t = t.replace(/^\s*(full (video|song|audio)|video song|lyrical( video)?|official (video|audio)|audio)\s*[:\-–]\s*/i, '');
+  for (let i = 0; i < 3; i++) t = t.replace(/\s*[-–:]?\s*(official( music)? video|official audio|lyrics? video|lyrics?|visuali[sz]er|music video|full (video|song)|video song|audio|hd|4k|remaster(ed)?)\s*$/i, '');
+  const solo = (x) => x.replace(/\s+(ft\.?|feat\.?|featuring)\s.*$/i, '').replace(/\s+/g, ' ').trim(); // the main name only
+  t = t.replace(/\s+/g, ' ').trim();
+  let song = solo(t);
+  let artist = '';
+  const dash = t.split(/\s[-–—]\s/);
+  if (dash.length >= 2 && dash[0].trim() && dash[1].trim()) {
+    artist = solo(dash[0]);
+    song = solo(dash.slice(1).join(' '));
+  } else if (/\s-\sTopic$|VEVO$/i.test(by || '')) artist = String(by).replace(/\s-\sTopic$|VEVO$/i, '').trim();
+  if (!/[A-Za-z]/.test(song)) return null;
+  if (!/[A-Za-z]/.test(artist)) artist = '';
+  song = song.slice(0, 70);
+  artist = artist.slice(0, 50);
+  return { song, artist, full: artist ? `${song}, by ${artist}` : song };
+}
 
 // Fader chops: one bar in sixteen steps. x: the song is heard. Every pattern ends in silence, so the song slams back in.
 // How often a trick may come back in one hour (the research: reload once a set, loop roll twice, a sound three times).
 const LIMIT = { reload: 1, roll: 2, sample: 3 };
+
+// The air horn, from the research (reports/DJ air horn and trumpet use.md). A horn is a salute, so it needs a moment.
+// Over a famous song the AI DJ cannot hear the song's own moments, so it fires the horn only on moments it makes
+// itself: the drop of its build-up, a reload, a cut between songs, the end of its own shout. Never into the middle of
+// a song, and never as a way from one song to the next on its own.
+// How many horns one song may get, by DJ type: none in house, techno, lounge, trance or psytrance.
+const HORNS = { house: 0, techno: 0, lounge: 0, trance: 0, psytrance: 0, hiphop: 2, open: 2, bollywood: 2, festival: 1, dnb: 2, afro: 1, pop: 1, retro: 1, dubstep: 1, hardstyle: 1 };
+const HORN_GAP = 25000; // at least this long between two horns (a horn every half-minute is how it wears out)
+// Titles that want no horn (quiet, devotional or farewell songs); titles that already carry horns and sirens; Punjabi
+// songs, whose peaks suit a dhol hit or a shout better; dancehall, where horns come often.
+const NO_HORN = /unplugged|acoustic|lo-?fi|slowed|reverb(?:ed)?\b|romantic|\bsad\b|bhajan|aarti|\barti\b|vidai|bidaai|lullaby|mantra|kirtan/i;
+const OWN_HORN = /siren|horn|sound ?check|competition|road ?show/i;
+const PUNJABI = /punjabi|bhangra/i;
+const DANCEHALL = /dancehall|reggae|soca|riddim|bashment/i;
+// Songs from Maharashtra: the tutari call suits their entrance.
+const MARATHI = /marathi|shivaji|shivba|ganpati|ganesh|morya|zingaat|ajay[ -]?atul|tutari|lavani|koligeet|maharashtra|dhol[ -]?tasha/i;
 const CHOPS = ['xx..xx..xx..xx..', 'xx.xx.xx.xx.x...', 'xxx...xx..x.x...', 'x.x.xx..x.x.xx..'];
 
 // What the DJ voice says.
@@ -127,6 +184,9 @@ export class Moves {
     this.last = '';
     this.lastWay = '';
     this.lastShot = '';
+    this.hornAt = -Infinity; // page time of the last horn (none yet)
+    this.lastPattern = ''; // the last horn pattern (never the same twice running)
+    this.sinceBrass = 2; // songs since the last brass entrance (at most one song in three gets one)
     this.used = []; // what the DJ used in the last hour: { k, at } (k: 'reload', 'roll' or 'sample:<name>')
     this.song = null; // notes on the song on air: { c, n, reloaded, jumped }
     this.seed = (Date.now() % 90000) + 5000;
@@ -148,13 +208,42 @@ export class Moves {
   // A recognisable sound (horn, siren, laser...) at most three times an hour. The generic boom is not counted, nor the
   // riser, which belongs to the build-up itself.
   fresh(name) {
-    return name === 'boom' || this.count('sample:' + name) < LIMIT.sample;
+    const B = BOOKS[this.book];
+    if (name === 'horn') return this.hornsLeft() > 0 && performance.now() - this.hornAt >= HORN_GAP; // rationed per song instead
+    return name === 'boom' || (B && B.free && B.free.includes(name)) || this.count('sample:' + name) < LIMIT.sample;
   }
   // Takes a sound for a move if it is still fresh, and says whether it may be played.
   sample(name) {
     if (!name || !this.fresh(name)) return false;
     if (name !== 'boom') this.note('sample:' + name);
     return true;
+  }
+
+  // How many horns the song on air may still get (see HORNS).
+  hornsLeft() {
+    const c = this.fam.cur;
+    const title = `${(c && c.title) || ''} ${(c && c.by) || ''}`;
+    let n = HORNS[this.style()] ?? 1;
+    if (!n || NO_HORN.test(title)) return 0;
+    const B = BOOKS[this.book];
+    if (B && B.shots && B.shots.includes('horn')) n += 1; // a playbook built on horns (the Party MC, the wedding DJ)
+    if (DANCEHALL.test(title)) n = Math.max(n, 3);
+    if (OWN_HORN.test(title) || PUNJABI.test(title)) n = Math.min(n, 1);
+    return Math.max(0, n - ((this.song && this.song.horns) || 0));
+  }
+  // Takes one of the song's horns, if one is left and the last horn was not too recent.
+  takeHorn() {
+    if (this.book === 'off' || !this.fresh('horn')) return false;
+    if (this.song) this.song.horns = (this.song.horns || 0) + 1;
+    this.hornAt = performance.now();
+    return true;
+  }
+  // A horn pattern from `options`, never the same one twice running.
+  hornPattern(options) {
+    const pool = options.filter((p) => p !== this.lastPattern);
+    const p = pick(pool.length ? pool : options);
+    this.lastPattern = p;
+    return p;
   }
 
   // The habits in force: the DJ type's own, with a playbook's on top.
@@ -164,13 +253,14 @@ export class Moves {
     return {
       gap: B ? B.gap : T.gap,
       bars: B ? B.bars : T.bars || 2,
-      voice: B ? B.voice : 0.25,
+      voice: B ? B.voice : T.voice ?? 0.25,
       moves: B ? B.moves : T.moves,
       ways: B ? B.ways : T.ways,
       shots: (B && B.shots) || T.shots,
       drop: (B && B.drop) || T.drop,
       shouts: (B && B.shouts) || SAY.hype,
       echoTail: !!(B && B.echoTail),
+      free: (B && B.free) || [],
     };
   }
 
@@ -221,7 +311,7 @@ export class Moves {
       if (k === 'brk') return v.time >= 20 && room >= 22;
       if (k === 'build') return room >= 12 + R.bars * 2.5;
       if (k === 'roll') return room >= 18 && this.count('roll') < LIMIT.roll;
-      if (k === 'shot') return R.shots.some((x) => this.fresh(x));
+      if (k === 'shot') return this.shotsNow(R).length > 0;
       return true;
     });
     if (kind) this.do(kind, true);
@@ -328,7 +418,7 @@ export class Moves {
     const pat = pick(CHOPS);
     this.show(h, m, 4);
     h.shot('boom', 4);
-    if (h.style === 'hiphop' || h.style === 'dnb') h.shot('scratch', 2);
+    if (h.style === 'hiphop' || h.style === 'dnb' || h.style === 'open' || this.book === 'turntablist') h.shot('scratch', 2);
     let was = '';
     for (let i = 0; i < pat.length; i++) {
       if (pat[i] === was) continue;
@@ -352,7 +442,11 @@ export class Moves {
     this.show(h, m, beats, jump ? 'a build-up, and the drop lands on a later part of the song' : tail ? 'a build-up with an echo tail, and the drop' : '');
     this.engine.build(h.t0, beats * 4, h.sd, h.drum, gap * 4, h.bus);
     h.shot('boom', beats);
-    if (R.drop && R.drop !== 'boom' && this.sample(R.drop)) h.shot(R.drop, beats); // the build-up has its own boom
+    // The horn's documented home: the first beat of the drop, after the build-up (and after the countdown, if any).
+    // A salute's short hits lead in through the breath before it. In EDM it takes the place of the drop sound now and then.
+    const hornDrop = (R.drop === 'horn' || (this.style() === 'festival' && Math.random() < 0.5)) && this.takeHorn();
+    if (hornDrop) this.engine.hornCall(h.at(beats), this.hornPattern(this.style() === 'festival' ? ['single', 'long'] : ['salute', 'single']), { beat: h.beat, space: 'slap', bus: h.bus }); // a salute's hits on the DJ's sixteenths
+    else if (R.drop && R.drop !== 'boom' && R.drop !== 'horn' && this.sample(R.drop)) h.shot(R.drop, beats); // the build-up has its own boom
     if (beats >= 8 && Math.random() < R.voice) SAY.count.forEach((word, i) => this.say(word, h.page(beats - 3 + i), h));
     else if (Math.random() < R.voice * 0.5) this.say(pick(R.shouts), h.page(beats - 2), h); // a shout into the drop
     if (!(await h.ramp(1, 0.55, 0, beats - gap - tail))) return;
@@ -413,7 +507,7 @@ export class Moves {
     this.show(h, m, beats);
     h.shot('rewind', 0);
     h.shot('boom', beats);
-    if ((R.drop === 'horn' || R.shots.includes('horn')) && this.sample('horn')) h.shot('horn', beats);
+    if ((R.drop === 'horn' || R.shots.includes('horn')) && this.takeHorn()) this.engine.hornCall(h.at(beats), 'single', { beat: h.beat, space: 'slap', bus: h.bus });
     if (Math.random() < R.voice) this.say(pick(SAY.reload), h.page(0), h);
     m.spin = true;
     if (!(await h.ramp(1, 0, 0, 0.4))) return;
@@ -447,30 +541,92 @@ export class Moves {
   }
 
   // 7. A pad sound the DJ fires itself over the song.
+  // The effect sounds the DJ may fire now: any one sound at most three times an hour (the boom always; the horn by its
+  // own rules). The horn only straight after the DJ's own shout, so it lands on a moment the DJ made: with no voice to
+  // shout, no horn. In EDM the horn is kept for the drop of a build-up.
+  shotsNow(R) {
+    const hornOk = this.voice && !!this.voiceFor() && this.style() !== 'festival';
+    return R.shots.filter((x) => (x !== 'horn' || hornOk) && this.fresh(x));
+  }
   async shot(h, m, R) {
-    const fresh = R.shots.filter((x) => this.fresh(x)); // any one sound at most three times an hour (the boom always)
+    const fresh = this.shotsNow(R);
+    if (!fresh.length) return;
     const names = fresh.filter((x) => x !== this.lastShot).length ? fresh.filter((x) => x !== this.lastShot) : fresh.length ? fresh : R.shots;
     const name = pick(names);
     this.lastShot = name;
+    if (name === 'horn') return this.shoutHorn(h, m, R);
     this.sample(name);
     this.show(h, m, 3, PAD_TEXT[name] || name);
     h.shot(name, 0);
-    if (Math.random() < R.voice * (name === 'horn' || name === 'siren' ? 1 : 0.5)) this.say(pick(R.shouts), h.page(name === 'horn' ? 3 : 1), h);
+    if (Math.random() < R.voice * (name === 'siren' ? 1 : 0.5)) this.say(pick(R.shouts), h.page(1), h);
     await h.until(3);
+  }
+  // A shout, and the air horn the moment its last word ends ("Make some noise!", then the salute). The salute's short
+  // hits lead in, so its long blast lands a little after the shout. Over a song at full volume the horn gets a short
+  // slap echo, which cannot stumble against a beat nobody knows.
+  async shoutHorn(h, m, R) {
+    const pattern = this.hornPattern(['salute', 'single', 'salute', 'long']);
+    this.show(h, m, 6, pattern === 'salute' ? 'a shout, then the air horn salute' : 'a shout, then the air horn');
+    const e = this.engine;
+    const fired = await new Promise((resolve) => {
+      let over = false;
+      const done = (x) => {
+        over = true;
+        resolve(x);
+      };
+      this.say(pick(R.shouts), h.page(0), h, (spoken) => {
+        // the horn is counted only when it sounds; none if the voice failed, the move was called off, or it came too late
+        if (over || !spoken || !h.ok() || !this.takeHorn()) return done(false);
+        e.hornCall(e.ctx.currentTime + (pattern === 'salute' ? 0.7 : 0.03), pattern, { space: 'slap', bus: h.bus });
+        done(true);
+      });
+      setTimeout(() => done(false), 7000); // the voice never finished: no horn
+    });
+    if (fired) await sleep(2800);
   }
 
   // ---------- the DJ voice ----------
-  say(text, when, h) {
+  // A radio or wedding DJ says the name of the song as it starts, over its intro. prev: the song before, if any.
+  announce(song, prev) {
+    const B = this.book !== 'off' && BOOKS[this.book];
+    const A = B && B.announce;
+    if (!A || !this.voice || !song || Math.random() > A.chance) return false;
+    const now = spokenTitle(song.title, song.by);
+    if (!now) return false;
+    const was = prev && spokenTitle(prev.title, prev.by);
+    const lines = was && A.back && Math.random() < 0.5 ? A.back : A.now;
+    const text = pick(lines).replace('{song}', now.full).replace('{was}', was ? was.song : '');
+    this.say(text, performance.now() + 2200);
+    return text;
+  }
+
+  // A voice on this computer that speaks without sending the words away, or null.
+  voiceFor() {
+    try {
+      const S = window.speechSynthesis;
+      if (!S || !window.SpeechSynthesisUtterance) return null;
+      const local = S.getVoices().filter((v) => v.localService && /^en\b/i.test(v.lang));
+      return VOICES.map((n) => local.find((v) => v.name === n || v.name.startsWith(n + ' '))).find(Boolean) || local.find((v) => !NOVELTY.test(v.name)) || null;
+    } catch {
+      return null;
+    }
+  }
+  // after(spoken): called once the words have been said (true), or if they could not be (false).
+  say(text, when, h, after = null) {
     const S = window.speechSynthesis;
-    if (!this.voice || !S || !window.SpeechSynthesisUtterance) return;
+    const fail = () => after && after(false);
+    if (!this.voice || !S || !window.SpeechSynthesisUtterance) return fail();
     const token = this.token;
     setTimeout(() => {
-      if (token !== this.token || (h && !h.ok())) return;
+      if (token !== this.token || (h && !h.ok())) return fail();
       try {
-        const local = S.getVoices().filter((v) => v.localService && /^en\b/i.test(v.lang));
-        const voice = VOICES.map((n) => local.find((v) => v.name === n || v.name.startsWith(n + ' '))).find(Boolean) || local.find((v) => !NOVELTY.test(v.name));
-        if (!voice) return; // no voice on this computer that speaks without sending the words away
+        const voice = this.voiceFor();
+        if (!voice) return fail(); // no voice on this computer that speaks without sending the words away
         const u = new SpeechSynthesisUtterance(text);
+        if (after) {
+          u.onend = () => after(true);
+          u.onerror = fail;
+        }
         u.voice = voice;
         u.lang = voice.lang;
         u.rate = 1.2;
@@ -478,7 +634,9 @@ export class Moves {
         u.volume = Math.min(1, this.fam.volume / 85);
         S.speak(u);
         this.said = { text, at: performance.now() };
-      } catch {}
+      } catch {
+        fail();
+      }
     }, when - 130 - performance.now());
   }
 
@@ -500,7 +658,8 @@ export class Moves {
           ? 'classic'
           : draw(R.ways, (k) => (k !== this.lastWay || Object.keys(R.ways).length < 2) && (k !== 'brake' || rates.includes(0.5)) && (k !== 'windup' || rates.includes(1.5))) || 'classic';
       if (i === 5) way = left < 5 ? 'cut' : 'classic';
-      track = makeBridge(style, this.seed++, false, WAYS[way].kind);
+      // Hybrid DJ: four bars where the live instruments jam with the AI DJ's beat, once the old song is out
+      track = makeBridge(style, this.seed++, false, WAYS[way].kind, this.engine.hy && this.engine.hy.on ? 4 : 0);
       // how long the way needs before the old song is out; a song that is about to end leaves little time
       let beat = 60 / track.bpm;
       while (beat < 0.42) beat *= 2;
@@ -509,9 +668,13 @@ export class Moves {
     }
     this.lastWay = way;
     const W = WAYS[way];
+    const brass = this.brassFor(track, from, next);
+    if (brass) track.bridge.fill = false; // one clear sound at a time: the brass instead of the drum fill
     this.emit('way', { way, why, from, next, track, text: W.text, short: W.short });
     if (!W.pre) {
       const plan = await this.engine.bridge(track);
+      this.atCut(way, track, R);
+      if (brass) this.brassIn(brass, track);
       return { way, out: false, plan: { ...plan, t0: performance.now() + plan.in * 1000 } };
     }
     // The DJ works on the song itself first, and its own beat starts the moment the song is out.
@@ -523,6 +686,8 @@ export class Moves {
     await sleep(h.page(n) - 320 - performance.now());
     if (!h.ok()) return this.dropOut(token, h);
     const plan = await this.engine.bridge(track, 64, h.at(n));
+    this.atCut(way, track, R);
+    if (brass) this.brassIn(brass, track);
     const t0 = performance.now() + plan.in * 1000;
     m.beat = true;
     await hands;
@@ -533,6 +698,58 @@ export class Moves {
     this.token++; // this way's hands are done: nothing of them touches the song any more (the mix takes it from here)
     setTimeout(() => this.engine.hush(h.bus), 2500);
     return { way, out: true, plan: { ...plan, t0 } };
+  }
+  // A horn on a cut between two songs (a quick cut, a brake stop, a spin-back, or a hip-hop DJ's cut on the one): it lands
+  // the moment the old song is out, and its echo, in time with the DJ's own beat and longer than usual, straddles the
+  // join. A salute when there is time for its short hits to lead in; otherwise one blast.
+  atCut(way, track, R) {
+    const e = this.engine;
+    const b = e.br;
+    const cutWay = way === 'cut' || way === 'brake' || way === 'spinback' || (way === 'classic' && track.bridge.fade === 'cut');
+    if (!b || this.book === 'off' || !cutWay || !R.shots.includes('horn') || this.style() === 'festival' || !this.takeHorn()) return;
+    const at = b.t0 + track.bridge.cut * 16 * b.sd;
+    const pattern = at - e.ctx.currentTime > 0.75 ? this.hornPattern(['salute', 'salute', 'long']) : this.hornPattern(['long', 'single']);
+    e.hornCall(at, pattern, { beat: b.sd * 4, space: 'bridge' });
+    this.emit('log', `Air horn ${pattern === 'salute' ? 'salute ' : ''}on the cut, its echo carried across into the next song.`);
+  }
+  // Now and then the next song gets a brass entrance over the DJ's own beat, once the old song is out (the research:
+  // Indian crowds hear brass as an arrival; a call before a song cannot clash with a key nobody knows). The baraat band
+  // for Hindi Bollywood and wedding sets, the tutari for songs from Maharashtra, a trumpet call for EDM, the Party MC and
+  // now and then open format, hip-hop and retro. At most one song in three.
+  brassFor(track, from, next) {
+    this.sinceBrass++;
+    if (this.book === 'off' || this.sinceBrass < 3 || !track.bridge) return null;
+    const style = this.style();
+    const titles = `${(from && from.title) || ''} ${(next && next.title) || ''}`;
+    if (NO_HORN.test(titles)) return null;
+    let kind = null;
+    let chance = 0;
+    if (MARATHI.test(titles)) [kind, chance] = ['tutari', 0.8];
+    else if (style === 'bollywood' || this.book === 'wedding') [kind, chance] = ['baraat', 0.45];
+    else if (style === 'festival' || this.book === 'mc') [kind, chance] = ['fanfare', 0.35];
+    else if (style === 'open' || style === 'hiphop' || style === 'retro') [kind, chance] = ['fanfare', 0.2];
+    if (!kind || Math.random() > chance) return null;
+    if (track.bars - track.bridge.cut < (kind === 'baraat' ? 2 : 1)) return null; // the band needs two bars after the cut
+    this.sinceBrass = 0;
+    return kind;
+  }
+  brassIn(kind, track) {
+    const e = this.engine;
+    const b = e.br;
+    if (!b) return;
+    const beat = b.sd * 4;
+    const cut = b.t0 + track.bridge.cut * 16 * b.sd;
+    const end = b.t0 + track.bars * 16 * b.sd; // the next song comes in here
+    const style = this.style();
+    if (kind === 'baraat') e.shot('baraat', style, Math.max(cut, end - 8 * beat), b.sd);
+    else if (kind === 'fanfare') e.shot('fanfare', style, Math.max(cut, end - 4 * beat), b.sd);
+    else {
+      // the tutari keeps its own time: two blasts if there is room before the next song, else one
+      const t = Math.max(cut, e.ctx.currentTime + 0.05);
+      e.tutari(t, { short: end - t < 5.3 });
+    }
+    const text = { baraat: 'a baraat band, as the brass band leads the groom in', fanfare: 'a trumpet call', tutari: 'the tutari, as it announces an arrival' }[kind];
+    this.emit('log', `The next song comes in with ${text}.`);
   }
   dropOut(token, h) {
     if (token === this.token) this.cancel();

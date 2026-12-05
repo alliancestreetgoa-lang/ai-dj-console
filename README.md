@@ -1,6 +1,6 @@
 # AI DJ Console
 
-A fully automatic DJ. Pick one of eight DJ types and the music starts at once.
+A fully automatic DJ. Pick one of fifteen DJ types (or one of nine Goa parties) and the music starts at once.
 
 Live on the web: https://alliancestreetgoa-lang.github.io/ai-dj-console/ (GitHub Pages; see "The website version").
 
@@ -21,23 +21,47 @@ On the Mac (`npm start`) the page finds its helper server and uses it, as before
 
 Kept out of the repository (`.gitignore`): `.env.local` (the key), `cache/` (downloaded songs), `music/` (own songs), and the research notes, reports and handoff notes (`research_notes/`, `reports/`, `docs/`), which stay on the Mac.
 
-## The eight DJ types and their mix
-| Type | Mix |
-|---|---|
-| House | 16-bar blend with bass swap |
-| Techno | 16-bar layering + high-pass sweep |
-| Hip-Hop | echo out, scratch, cut on the one |
-| EDM Festival | 8-bar build-up into the drop |
-| Drum & Bass | 24-bar double drop |
-| Afro (Afro house, Afrobeats, Amapiano) | 16-bar percussion blend |
-| Hindi Bollywood (Hindi film + Punjabi) | dhol fill, drop on the one |
-| English Pop | filter, drum fill, drop on the one |
+## The fifteen DJ types and their mix
+Eight from the start; the last seven (Trance, Psytrance, Dubstep, Hardstyle, Lounge, Retro, Open Format) added on 5 Dec 2026 from the owner's own list of DJ types, with its tempo ranges.
 
-Internal ids (also the `music/` folder names): `house techno hiphop festival dnb afro bollywood pop`.
+| Type | Tempo (BPM) | Mix |
+|---|---|---|
+| House | 118 to 128 | 16-bar blend with bass swap |
+| Techno | 128 to 140 | 16-bar layering + filter sweep |
+| Trance | 130 to 140 | 16-bar blend in key |
+| Psytrance (Goa trance, full-on, dark psy) | 138 to 150 | 16-bar bass-swap blend |
+| EDM Festival | 126 to 132 | 8-bar build-up into the drop |
+| Hip-Hop | 80 to 100 | echo out, scratch, cut on the one |
+| Hindi Bollywood (Hindi film + Punjabi) | 92 to 128 | dhol fill, drop on the one |
+| English Pop | 98 to 126 | filter, drum fill, drop on the one |
+| Afro (Afro house, Afrobeats, Amapiano) | 98 to 124 | 16-bar percussion blend |
+| Drum & Bass | 170 to 178 | 24-bar double drop |
+| Dubstep | 138 to 142 | 8-bar drop swap |
+| Hardstyle | 148 to 156 | 8-bar kick drop switch |
+| Lounge (chill-out, downtempo) | 88 to 116 | slow, gentle 16-bar blend |
+| Retro (70s to 2000s) | 108 to 132 | 16-bar disco blend |
+| Open Format (many kinds of music in one set) | 86 to 128 | quick cut |
+
+Internal ids (also the `music/` folder names): `house techno trance psytrance festival hiphop bollywood pop afro dnb dubstep hardstyle lounge retro open`.
+
+## Goa parties (one tap)
+Nine Goa events from the owner's list (`GOA` in `styles.js`). One tap picks the DJ type, the atmosphere and, with famous songs, a playlist that suits the event; the Destination wedding also puts the Wedding DJ on the mic.
+
+| Event | DJ type, atmosphere |
+|---|---|
+| Luxury beach club | Afro, Sunset |
+| Sunset beach party | House, Sunset |
+| Underground nightclub | Techno, Dark Warehouse |
+| Late-night rave | Psytrance, Dark Warehouse |
+| Luxury resort | Lounge, Sunset |
+| Destination wedding | Hindi Bollywood, Peak Time, Wedding DJ |
+| Pool party | House, Sunset |
+| Large music festival | EDM Festival, Peak Time |
+| Premium private party | Techno, Club Night |
 
 ## The four kinds of music ("Choose the music")
 1. **Famous songs** (the starting choice). Played by YouTube's own embedded player, which is the screen in the middle of the console. Nothing is downloaded, recorded or analysed, and adverts are left alone. The AI DJ picks the playlist, shuffles it, **works each song while it plays** and **mixes from song to song** (see "The DJ moves" and "How the AI DJ mixes famous songs" below).
-   - Playlists per DJ type are in `public/js/famous-lists.js` (48 lists, each opened in a real player on 5 Dec 2026; the first of a type is its default; `'trending'` marks a chart list; `'unlisted'` marks a YouTube Music auto-list that the title check cannot see).
+   - Playlists per DJ type are in `public/js/famous-lists.js` (104 lists, each opened in a real player on 5 Dec 2026; the first of a type is its default; `'trending'` marks a chart list; `'unlisted'` marks a YouTube Music auto-list that the title check cannot see).
    - "Use your own playlist" accepts any public YouTube or YouTube Music playlist link.
    - "How long each song plays": DJ pace (House and Techno 3 minutes, Afro 2½, EDM Festival and Drum & Bass 2, Hip-Hop, Bollywood and Pop 1½), every song in full, or quick (75 seconds).
    - A song that is not allowed to play outside YouTube is skipped by itself.
@@ -45,7 +69,7 @@ Internal ids (also the `music/` folder names): `house techno hiphop festival dnb
 3. **Free songs to mix.** Creative Commons releases from the Internet Archive netlabels collection (no key, no cost; "no derivatives" licences left out). The server downloads the MP3 into `cache/` (kept under 400 MB, oldest removed first), the browser measures tempo and first beat, and songs whose tempo does not suit the DJ type, or that have no steady beat, are left out. What was measured is remembered in `cache/analysis.json`. Artist and licence show in the set list.
 4. **My own songs.** Song files the owner already has: added with the button on the page (kept until the page is closed) or put in `music/` (used for every DJ type) or `music/<type>/` (that type only). mp3, m4a, aac, ogg, opus, wav, flac. They never leave this computer. A song with no steady beat is switched in with a drum fill instead of a blend.
 
-Real songs (3 and 4) are matched by tempo only, not by musical key.
+Real songs (3 and 4) are mixed by tempo only, not by musical key (their key is measured only for the Hybrid DJ's bass and lead, see "Hybrid DJ").
 
 ## The DJ moves (famous songs)
 Added 5 Dec 2026 after the owner said the famous-song mode felt like "just changing the songs". Built from research on the world's top five DJs (DJ Mag Top 100 DJs 2026: David Guetta, Martin Garrix, Anyma, Alok, Dimitri Vegas & Like Mike) and on DJ technique in general: `reports/Top five DJs mixing techniques.md`, notes in `research_notes/Top five DJs mixing techniques/`. Code: `public/js/moves.js`.
@@ -77,6 +101,15 @@ The app may not change or analyse YouTube's sound, so the AI DJ works a famous s
 
 The times per song come from the DJs' measured festival sets (1001Tracklists cue times, Tomorrowland 2025 and 2026), and the limits on reloads, loop rolls and effect sounds from DJ technique sources (reload once a set, loop roll twice, any one sample three times); the moves are the documented habits of each DJ where sources exist, and general DJ technique where they do not (the report says which). Each style (`BOOKS` in `moves.js`; the DJ types' own habits are `TYPE`) sets how often the DJ moves (`gap`), how long a song plays (`secs`, a range: every song gets a different time; kept as a share of the DJ type's pace, so "Quick hits" still shortens it and "Whole songs" still plays songs in full), the length of build-ups, which moves and ways out it prefers, its effects, its shouts, and how much the DJ voice is used.
 
+**DJ jobs** (same options panel, from the owner's list of DJ professions, 5 Dec 2026):
+
+| Job | What it does |
+|---|---|
+| Club DJ | long smooth blends, songs play longer, few tricks: the floor never stops |
+| Wedding DJ | the DJ is also the MC: announcements to the floor ("Everybody on the dance floor for ...!"), crowd favourites, quick changes, the air horn on the drop |
+| Radio DJ | says the name of every song as it starts ("That was ... Next up, ..."), plays songs nearly whole, a short jingle between them |
+| Turntablist | scratches, fader cuts, spin-backs and brake stops; songs are cut short |
+
 **DJ voice** (options panel, on by default): short shouts and countdowns ("Three, two, one", "Hands up!", each style its own shouts) in the Mac's own built-in voice (speech synthesis, local voices only, never a network voice). Party MC uses it most, Long journey never.
 
 **Safety rules for moves:** a move starts only while the page is on screen, the song has played steadily for 4 s, its time moves on, its length is known, over a minute and unchanged for 3 s (so an advert, whose song time stands still, is never touched), and there are at least 14 s before the next mix. A move is called off at once, with the volume and speed put back, on Stop, a DJ-type change, a hidden page, a new song, an error, or "Mix now". The deck shows the move's name instead of "on air", its button lights, and every move is written in the log.
@@ -91,16 +124,26 @@ YouTube's rules allow only one of its players to play at a time on a page, and a
 Mixes only start while the page is on screen (YouTube asks that a player is visible when a video starts by itself). In a background tab the playlist simply rolls on.
 
 ## The console
-Deck A and Deck B take turns: one shows the song on air, the other the next song, cued. In famous mode the middle knobs show VOL A, AI BEAT, AI FX and VOL B, and the crossfader follows the real volume. Everything shown is real: the song's time, the volume the app has set, and the AI's own sound. Under the decks are eighteen **DJ pads** in three rows (see "The DJ pads" below). The DJ-type buttons inside the console change the DJ type without scrolling, a click on a DJ card scrolls to the console, and the top bar has a "DJ console" button. When the window is too short to show the console from its heading down to the last row of pads, the page scrolls so that the decks sit at the top and the decks and all the pads are seen together (`showConsole` in `app.js`).
+Deck A and Deck B take turns: one shows the song on air, the other the next song, cued. In famous mode the middle knobs show VOL A, AI BEAT, AI FX and VOL B, and the crossfader follows the real volume. Everything shown is real: the song's time, the volume the app has set, and the AI's own sound. Under the decks are twenty-two **DJ pads** in four rows (see "The DJ pads" below), the DJ moves row and the Hybrid DJ row. The DJ-type buttons inside the console change the DJ type without scrolling, a click on a DJ card scrolls to the console, and the top bar has a "DJ console" button. When the window is too short to show the console from its heading down to the last row of pads, the page scrolls so that the decks sit at the top and the decks and all the pads are seen together (`showConsole` in `app.js`).
 
 ## The DJ pads
-Eighteen pads the owner plays by hand over whatever is on. They work with every kind of music, light up while their sound plays (also when the AI DJ uses that sound itself), and can be played from the keyboard: the three letter rows, left to right. A key does nothing while a text box is being typed in, or while the YouTube video itself has been clicked (click the console once to get the keys back).
+Twenty-two pads the owner plays by hand over whatever is on. They work with every kind of music, light up while their sound plays (also when the AI DJ uses that sound itself), and can be played from the keyboard: the three letter rows, left to right, and the rest of the bottom row for the brass. A key does nothing while a text box is being typed in, or while the YouTube video itself has been clicked (click the console once to get the keys back).
 
 | Row | Pads (key) |
 |---|---|
 | Horns & FX | Air horn (Q), Siren (W), Laser (E), Whistle (R), Scratch (T), Rewind (Y) |
 | Build & drop | Riser (A), Sweep down (S), Drum fill (D), Kick roll (F), Hat roll (G), Boom (H) |
 | Heavy | 808 drop (Z), Deep horn (X), Wobble bass (C), Hard kicks (V), Log drum (B), Phonk bell (N) |
+| Brass | Trumpet (M), Fanfare (,), Baraat band (.), Tutari (/), and the "Horn & brass level" slider (0 to 150 %, remembered) |
+
+**How a pad plays** (since 5 Dec 2026, after the owner said the pads were badly linked to the music; research in `reports/DJ air horn and trumpet use.md`, on how DJ samplers do it):
+- A pad sounds the moment it is **pressed down**, not when it is let go.
+- With a beat running (AI-generated music, real songs being beat-mixed, the AI DJ's own beat between famous songs) it **waits for the next beat**, and flashes until then; pressed up to 70 ms after a beat it plays at once (`padTime` in `engine.js`). Over a famous song on its own there is no beat the app can know, so the pad plays at once. The wait is worked out in the sound engine's own time: the pad and the music reach the speakers with the same delay, so it lands on the beat on any speakers, Bluetooth included.
+- **Air horn and Trumpet sound while held**: a tap is a short blast (0.14 s), a hold a long one, quick taps a salute. Quick taps on the Trumpet walk a little riff (key note, key note, fifth, then the octave ripped up to). A pad that is never let go stops after 4 s.
+- A **second press restarts** the pad's sound (the old one fades out within a few milliseconds). **One horn, one hit and one riser at a time**: the Air horn and the four brass pads cut each other off, and a Boom or an 808 drop cuts off a riser.
+- **Shift and a pad** (click or key) stops its sound at once, echo and all.
+- The first sound a page makes waits while the speakers start up (the engine's clock stood still for about 0.7 s in tests). The sound engine therefore starts on the first click or key anywhere on the page, and a horn held during that wait still gets the length it was held for, only later.
+- On a phone a long press holds the horn; the browser's long-press menu is switched off on the pads.
 
 - **Siren** a dub siren with echo. **Laser** three falling shots. **Whistle** a party whistle, short-short-long. **Sweep down** the opposite of a riser, for the moment after a drop. **Kick roll** one bar of kicks that double in speed. **Hat roll** one bar of trap hi-hat rolls.
 - **808 drop** a long distorted sub-bass note that punches and falls. **Deep horn** the huge low brass hit of film trailers and big-room drops. **Wobble bass** one bar of dubstep-style growl. **Hard kicks** one bar of distorted hard-techno kicks with the off-beat rumble. **Log drum** one bar of the amapiano bass drum. **Phonk bell** one bar of the drift-phonk cowbell line.
@@ -109,6 +152,30 @@ Eighteen pads the owner plays by hand over whatever is on. They work with every 
 - Each pad's loudness is one number in `PAD_GAIN` (`engine.js`), set by measurement so that all of them read about the same in the engine's meter (0.12 to 0.15, with the whistle and hat roll a little lower because the ear is sharper up there).
 - The heavy pads are built with overtones (a clipper, an octave-up layer) on purpose: a pure sub-bass note is silent on laptop speakers. Measured level of the part of each sound above 140 Hz: 808 drop 0.07, Deep horn 0.09, Wobble 0.11, Log drum 0.07, against 0.02 for the old Boom (whole sounds read 0.12 to 0.15).
 
+## The air horn and the brass
+Rebuilt on 5 Dec 2026 from deep research (`reports/DJ air horn and trumpet use.md`, notes in `research_notes/DJ air horn and trumpet use/`). Code: `public/js/horns.js` (mixed into the sound engine).
+
+- **Air horn**: the stadium canister horn, not a chord. One bright, steady tone near 415 Hz with 24 overtones measured from free recordings (their phases set so the peaks stay low), three layers a few cents apart, a fast attack (12 to 22 ms), a flat sustain that drifts up a little, and a clean stop. Low cut at 250 Hz, a lift at 2.8 kHz. With AI music in a known key it tunes to the key note or fifth nearest 415 Hz. The old horn (a three-note saw chord) is gone.
+- **Its echo** follows the moment: with a beat running, repeats in time with the beat; over a famous song at full volume, a short slap (90 to 140 ms) that cannot stumble against a beat nobody knows; over a quiet or cut song, long repeats (350 to 450 ms). Filters sit inside the echo, so every repeat is darker and thinner.
+- **Trumpet**: two saw waves a few cents apart through filters that open with the attack, a start slightly flat that settles, late vibrato, a fall at the end of a long held note, a rip up to the riff's top note.
+- **Fanfare**: a trumpet call (three quick notes and a long one) with a band under it.
+- **Baraat band**: an original march riff on brass with a dhol, after the band that leads the groom in at Indian weddings.
+- **Tutari**: Maharashtra's long horn. No tune: two long, raw blasts that slide up into the note, then silence.
+- **Loudness**, measured 5 Dec 2026 against the AI music's usual level (house, -9.3 dB where it was measured): a held air horn about 2 dB under the music, a held trumpet note and the tutari about 3 dB under, fanfare and baraat band level with a held note (`BRASS_GAIN` in `horns.js`). The research's rule: a horn should peak no louder than the record and cut through with its tone. Worst case measured: AI music, baraat band, horn salute, boom and 808 drop at once peaked at 0.90 after the limiter (0.1 dB of limiting).
+
+**The AI DJ and the horn** (famous songs, `moves.js`):
+- The horn only on moments the DJ makes itself: the drop of its build-up, a reload, a cut between songs, and straight after its own shout ("Make some noise!", then the horn the moment the voice ends). Never into the middle of a song. With the DJ voice off, no horn after a shout.
+- How many horns one song may get: none in House, Techno, Trance, Psytrance and Lounge; two in Hip-Hop, Open Format, Bollywood and Drum & Bass; one in EDM Festival (on the drop only), Afro, Pop, Retro, Dubstep and Hardstyle. One more with the Party MC and the Wedding DJ. Three on dancehall titles; at most one on Punjabi and bhangra titles and on titles that already carry sirens or horns; none on unplugged, lo-fi, slowed, romantic, sad, bhajan, aarti and vidai songs. At least 25 s between two horns, and never the same pattern (one blast, salute, long) twice running.
+- **Brass entrances**: at most one song in three comes in with brass over the AI DJ's beat, once the old song is out (in place of the drum fill). Bollywood and wedding sets: the baraat band (45 % of the songs where it is allowed). Songs from Maharashtra (titles such as Zingaat, Morya, Ajay-Atul, Lavani): the tutari (80 %). EDM Festival and the Party MC: the fanfare (35 %). Open Format, Hip-Hop and Retro: the fanfare (20 %). A brass call before a song cannot clash with a key nobody knows.
+
+## Hybrid DJ (live instruments)
+From the owner's list ("Hybrid DJ: decks, software and live instruments"), 5 Dec 2026. "Live: ON" in the Hybrid DJ row adds four instruments played live on the music's clock: a drum machine (claps & hats, ride & rim, full kit), a bass synth (off-beat pulse, acid line, rolling), a lead synth (arpeggio in eighths or sixteenths, chord stabs) and percussion (dhol, hand drums or metal, after the DJ type; light, groove, full).
+- **Who plays them**: the AI DJ (it brings them in and out every eight bars and at each new part of the track) or you: keys 7 to 0 bring each instrument in and step through its three patterns, then out; notes on J K L ; U I O P in the key of the music. Clicking an instrument takes over from the AI.
+- **AI-generated music**: on the beat and in the track's key.
+- **Free songs and your own songs**: on the song's beat (its speed is locked to the engine's clock); the bass and the lead wait until the song's key is found (`detectKey`, measured in slices so the music never stutters). No key found: rhythm only.
+- **Famous songs**: YouTube's sound cannot be measured, so the instruments never play over a famous song. They jam with the AI DJ's beat between two songs (four bars after the cut). The bass and the lead wait for the cut, because before it the old song is still heard, in a key nobody knows.
+- **Loudness**, measured 5 Dec 2026 (`HY_LEVEL` in `engine.js`): all four together about 6 dB under the music, so they add to it without covering it.
+
 ## What is not built, on purpose
 Downloading commercial songs from YouTube, Spotify or similar sites. Famous songs are only ever played inside YouTube's own player.
 
@@ -116,10 +183,11 @@ Downloading commercial songs from YouTube, Spotify or similar sites. Famous song
 Copy `.env.local.example` to `.env.local` and paste the Anthropic key. With a key, Claude plans 8 AI-generated tracks at a time (titles, tempo, key, energy, a DJ note). Without a key the built-in planner is used and nothing is spent. Default model `claude-opus-5-5`; set `DJ_MODEL=claude-haiku-5-5` for the cheapest. The "Use Claude" switch in the top bar turns it off. Not yet tested with a real key.
 
 ## Files
-- `public/js/styles.js`  the eight DJ profiles and four atmospheres
+- `public/js/styles.js`  the fifteen DJ profiles, four atmospheres and nine Goa parties
 - `public/js/engine.js`  music recipes, synth voices, two decks, the six transitions, the famous-song mix (`makeBridge`, `bridge`), the pads, tempo detection for real songs
 - `public/js/famous.js`  the YouTube player for famous songs, the opening and the song-to-song mix (`start`, `handover`), and the player controls the moves use (`steady`, `setLevel`, `setRate`, `seek`)
-- `public/js/moves.js`   the DJ moves on a famous song, the ways out of a song, the five styles and the DJ voice
+- `public/js/moves.js`   the DJ moves on a famous song, the ways out of a song, the five styles and four DJ jobs, the DJ voice, and when the AI DJ uses the horn and the brass
+- `public/js/horns.js`   the air horn, trumpet, fanfare, baraat band and tutari, their echo, and hold-to-play
 - `public/js/app.js`     screen, the four kinds of music, song loading, planner calls
 - `public/js/famous-lists.js`  the checked YouTube playlists per DJ type (used by the page and the server)
 - `public/js/api.js`     the page's helper: the Mac server when it is there, otherwise the same work done in the page (website)
@@ -138,9 +206,12 @@ Copy `.env.local.example` to `.env.local` and paste the Anthropic key. With a ke
 - Test with numbers, not ears: a test browser window, the engine's signal level, the player's state and volume. Nobody has listened to the mixes yet.
 - Pads on top of loud AI music went past full scale (measured peaks of 1.1 to 1.9, and 1.2 for six pads at once even with famous songs), which a speaker plays as crackle. A **safety limiter and a soft ceiling** now end the sound chain (`init` in `engine.js`): nothing leaves above 0.93, and below 0.8 nothing changes (single pads and the AI beat measure the same as before). The limiter's own make-up gain (x 1.1034 for this setting, measured offline) is taken back by the gain after it; change the setting and that number must be measured again.
 - When judging a bass sound, measure the part a laptop can play (above about 140 Hz), not only the total level.
+- The first time a page makes a sound, the sound engine's clock stands still while the speakers start up (about 0.7 s measured in the test browser), even though the engine reports "running". Anything scheduled then is heard late. Start the engine on the first click anywhere, and measure how long a pad is held on the page's own clock (`grip` in `Engine.pad`).
+- Beat-snap pads in the engine's own time, not in "what is heard now": the pad and the music reach the speakers with the same delay, so a pad scheduled on a beat is heard on it. Measuring lateness from the heard sound put late taps a quarter of a second off the beat on Bluetooth speakers.
+- `AudioParam.value` read while a ramp is scheduled returns the value now, not the future one: keep the numbers a ramp starts from yourself (the trumpet's fall).
 - YouTube player, measured 5 Dec: `getVolume()` reports a new volume about 60 ms after `setVolume()` (read it later in tests); a jump with `seekTo` costs about 80 to 100 ms of silence, and the player reports BUFFERING for about 280 ms after it; `setPlaybackRate` takes effect at once (steps 0.25 to 2; not every video offers them, so check `getAvailablePlaybackRates`). A sound the DJ schedules for "beat b" is heard at the engine's time plus its output latency: `hands()` in `moves.js` adds it, so the fader moves line up with the AI's sounds.
 - Every move has its own volume in the sound engine (`engine.bus()`), so a move that is called off can silence all of its sounds at once (`engine.hush`). A fade that runs on its own (not awaited) must check that its move is still on before its last step, or it can change the volume after the mix has taken over.
 
 ## Not built yet
 - AI-generated audio tracks with vocals (ElevenLabs Music, Stable Audio, Lyria): all paid per track.
-- Key detection for real songs.
+- Mixing real songs by key (the key is measured only for the Hybrid DJ's bass and lead).

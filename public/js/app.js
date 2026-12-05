@@ -1,6 +1,7 @@
 import { api } from './api.js';
-import { STYLES, STYLE_ORDER, ATMOS, ATMOS_ORDER } from './styles.js';
-import { Engine, makeTrack, makeAudioTrack, makeBridge, analyze, mixRange, MUSIC, TRANS, NOTES } from './engine.js';
+import { STYLES, STYLE_ORDER, ATMOS, ATMOS_ORDER, GOA } from './styles.js';
+import { FAMOUS } from './famous-lists.js';
+import { Engine, makeTrack, makeAudioTrack, makeBridge, analyze, detectKey, mixRange, MUSIC, TRANS, NOTES, HYBRID, HYBRID_ORDER } from './engine.js';
 import { Famous } from './famous.js';
 import { Moves, MOVES, BOOKS } from './moves.js';
 
@@ -30,7 +31,7 @@ const SOURCES = [
 ];
 const SOURCE_NAME = Object.fromEntries(SOURCES.map(([id, name]) => [id, name]));
 // "DJ pace" for famous songs: seconds each song plays, following how long each DJ type keeps a track
-const PACE = { house: 180, techno: 180, afro: 150, festival: 120, dnb: 120, hiphop: 90, bollywood: 90, pop: 90 };
+const PACE = { house: 180, techno: 180, afro: 150, festival: 120, dnb: 120, hiphop: 90, bollywood: 90, pop: 90, trance: 210, psytrance: 240, dubstep: 90, hardstyle: 120, lounge: 240, retro: 120, open: 90 };
 const paceText = (s) => (s === 210 ? '3½ minutes' : s === 150 ? '2½ minutes' : s % 60 === 0 ? `${s / 60} minutes` : `${s} seconds`);
 // How the AI DJ joins two famous songs, for each DJ type: the full words for the log, and a few words for the banner.
 const JOIN = {
@@ -42,18 +43,31 @@ const JOIN = {
   afro: ['shakers and congas come up as the song fades, then two bars of full percussion and a conga fill into the next song', 'percussion blend, conga fill'],
   bollywood: ['the dhol comes in over the song, a cut, two bars of dhol groove, and a dhol roll into the next song', 'dhol in, cut, dhol roll'],
   pop: ['a riser and hats over the last bar, a cut, two bars of beat, and a snare fill into the next song', 'riser, cut, beat, fill'],
+  trance: ['a snare-roll build-up and a riser over the fading song, then two bars of trance beat with the rolling bass into the next song', 'build-up, trance beat'],
+  psytrance: ['hats and the rolling psy bass come in under the song, a late fade, two bars of kick and bass, and a fill into the next song', 'rolling bass in, late fade, fill'],
+  dubstep: ['a two-bar build-up while the song falls away, two bars of half-time drop with wobble bass, and the next song', 'build-up, wobble drop'],
+  hardstyle: ['a build-up while the song falls away, two bars of distorted kicks and reverse bass, and the next song', 'build-up, hard kicks'],
+  lounge: ['shakers and soft percussion come in as the song slowly fades, then two bars of gentle groove with electric piano into the next song', 'slow fade, soft groove'],
+  retro: ['hats and a riser over the last bar, a cut, two bars of disco beat, and a fill into the next song', 'riser, cut, disco beat, fill'],
+  open: ['a scratch over the last beats, a cut, a bar of drums in a new genre with another scratch, and the next song drops on the one', 'scratch, cut, drums, drop'],
 };
 // While famous songs play, the AI DJ's own sound is turned down to this share, to sit level with YouTube's songs
 // (YouTube plays every song at about the same, moderate loudness).
 const YT_LEVEL = 0.5;
 // the sampler pads: one-shot sounds the listener can fire, and that light up when the AI DJ uses them
-// Three rows of six. The letter is the key that plays the pad: the three letter rows of the keyboard, left to right.
+// Three rows of six, and the brass. The letter is the key that plays the pad: the three letter rows of the keyboard,
+// left to right, and the rest of the bottom row for the brass (as DJ software puts its sampler on the bottom row).
 const PAD_ROWS = [
   ['Horns & FX', [['horn', 'Air horn', 'Q'], ['siren', 'Siren', 'W'], ['laser', 'Laser', 'E'], ['whistle', 'Whistle', 'R'], ['scratch', 'Scratch', 'T'], ['rewind', 'Rewind', 'Y']]],
   ['Build & drop', [['riser', 'Riser', 'A'], ['sweep', 'Sweep down', 'S'], ['fill', 'Drum fill', 'D'], ['kickroll', 'Kick roll', 'F'], ['hatroll', 'Hat roll', 'G'], ['boom', 'Boom', 'H']]],
   ['Heavy', [['drop808', '808 drop', 'Z'], ['braam', 'Deep horn', 'X'], ['wobble', 'Wobble bass', 'C'], ['hardkick', 'Hard kicks', 'V'], ['logdrum', 'Log drum', 'B'], ['phonk', 'Phonk bell', 'N']]],
+  ['Brass', [['trumpet', 'Trumpet', 'M'], ['fanfare', 'Fanfare', ','], ['baraat', 'Baraat band', '.'], ['tutari', 'Tutari', '/']]],
 ];
 const PADS = PAD_ROWS.flatMap((row) => row[1]);
+// the physical key of a pad's letter (the key, not the character, so it works whatever the keyboard language)
+const keyCode = (k) => ({ ',': 'Comma', '.': 'Period', '/': 'Slash' })[k] || 'Key' + k;
+// pads that sound while held: a tap is a short blast, a hold a long one, quick taps a salute (see horns.js)
+const HELD = ['horn', 'trumpet'];
 // the four knobs of the mixer: what they show for music the AI mixes itself, and for famous songs
 const KNOBS = { 'A-low': ['LOW A', 'VOL A'], 'A-hp': ['FILTER A', 'AI BEAT'], 'B-hp': ['FILTER B', 'AI FX'], 'B-low': ['LOW B', 'VOL B'] };
 
@@ -81,6 +95,9 @@ const app = {
 };
 document.body.dataset.source = app.source;
 const fam = new Famous({ mount: 'yt-player', emit: onFamous, bridge: famBridge, drop: () => engine.dropBridge() });
+// the horn's echo follows the famous song's volume: a short slap while it plays at full volume, long repeats when the
+// AI DJ has turned it down or cut it (see hornSpace in horns.js)
+engine.songLevel = () => (app.source === 'famous' && fam.active && fam.cur ? fam.level : null);
 // The AI DJ's hands on a famous song while it plays, and its ways from one song to the next (moves.js)
 const moves = new Moves({ fam, engine, emit: onMoves, style: () => app.style || 'house', typePace: () => PACE[app.style || 'house'] || 150 });
 fam.moves = moves;
@@ -279,6 +296,14 @@ async function fillSongs() {
     songs.fails = 0;
     songs.last = m.id;
     const track = makeAudioTrack(style, app.atmos, { ...m, kind: src }, buffer, an);
+    // the song's key, found in the background; the live instruments and the pitched pads use it once it is known
+    detectKey(buffer)
+      .then((k) => {
+        if (!k) return;
+        Object.assign(track, { root: k.root, scale: k.scale, prog: [0], keyFound: true, keyName: `${NOTES[k.root]} ${k.scale}` });
+        log(`Key found in "${m.title}": ${track.keyName}.`);
+      })
+      .catch(() => {});
     const how = an.steady ? `Tempo found: ${an.bpm} BPM.` : 'No steady beat was found, so it will be switched in without beat-matching.';
     log(src === 'mine' ? `Ready: your song "${m.title}". ${how}` : `Ready: "${m.title}" by ${m.creator}. ${how} Licence ${m.license}.`);
     const lined = engine.tr ? engine.pending : engine.next; // the track lined up to follow, once any mix under way has finished
@@ -392,7 +417,8 @@ function onMoves(type, d) {
     const style = app.style || 'house';
     const lead = d.why === 'pace' ? 'Time to move on. ' : d.why === 'end' ? 'This song is ending. ' : '';
     const how = d.way === 'classic' ? JOIN[style][0] : d.text;
-    log(`${lead}Mixing out of "${d.from.title}"${d.next && d.next.title ? ` into "${d.next.title}"` : ''}: ${how}. AI beat: ${d.track.variant}, ${d.track.bpm} BPM.`);
+    const jam = d.track.sections.find((x) => x.n === 'jam');
+    log(`${lead}Mixing out of "${d.from.title}"${d.next && d.next.title ? ` into "${d.next.title}"` : ''}: ${how}. AI beat: ${d.track.variant}, ${d.track.bpm} BPM${jam ? `, with a ${jam.bars}-bar jam of the live instruments` : ''}.`);
   }
 }
 // How long a song plays at DJ pace: the chosen style's own time, or the DJ type's pace (each song a little different).
@@ -468,6 +494,8 @@ function onFamous(type, d) {
     renderSet();
     $('#nextup').textContent = '';
     log(`Now playing on deck ${d.deck}: "${d.title}"${d.by ? ' · ' + d.by : ''}.`);
+    const said = moves.announce(d, app.history[app.history.length - 2]);
+    if (said) log(`DJ voice: "${said}"`);
   }
   if (type === 'next' && d.title) $('#nextup').innerHTML = `Next up: <b>${esc(d.title)}</b>${d.by ? ' · ' + esc(d.by) : ''}`;
   if (type === 'fail') {
@@ -688,10 +716,32 @@ function renderSet() {
 }
 
 // ---------- the pads ----------
-const firePad = (id) => engine.pad(id, app.style || 'house');
+// A pad sounds the moment it is pressed down, not when it is let go. With a beat running it waits for the next beat
+// (unless pressed just after one) and flashes until then.
+const padDown = (id) => {
+  const b = $('#pad-' + id);
+  b.classList.add('hit');
+  setTimeout(() => b.classList.remove('hit'), 130);
+  engine.pad(id, app.style || 'house').then((wait) => {
+    if (!(wait > 0.04)) return;
+    b.classList.add('wait');
+    clearTimeout(b.waitTimer);
+    b.waitTimer = setTimeout(() => b.classList.remove('wait'), wait * 1000);
+  });
+};
+const padUp = (id) => engine.padUp(id);
+// Shift and a pad (click or key): its sound stops, echo and all.
+const padStop = (id) => {
+  engine.padStop(id);
+  const b = $('#pad-' + id);
+  b.classList.remove('wait');
+};
 // The pads can be played from the keyboard. The physical key is used, so it works whatever the keyboard language.
-const PAD_KEYS = Object.fromEntries(PADS.map(([id, , key]) => ['Key' + key, id]));
+const PAD_KEYS = Object.fromEntries(PADS.map(([id, , key]) => [keyCode(key), id]));
 const MOVE_KEYS = Object.fromEntries(MOVES.map(([id, , key]) => ['Digit' + key, id]));
+const HY_KEYS = { Digit7: 'drums', Digit8: 'bass', Digit9: 'lead', Digit0: 'perc' };
+const NOTE_KEYS = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
+const NOTE_LABELS = ['J', 'K', 'L', ';', 'U', 'I', 'O', 'P'];
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const at = e.target;
@@ -699,20 +749,51 @@ addEventListener('keydown', (e) => {
   if (at && (at.isContentEditable || at.tagName === 'TEXTAREA' || at.tagName === 'SELECT' || (at.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(at.type)))) return;
   const move = MOVE_KEYS[e.code];
   const id = PAD_KEYS[e.code];
+  const part = HY_KEYS[e.code];
+  const note = NOTE_KEYS.indexOf(e.code);
+  if (part || note >= 0) {
+    if (!engine.hy.on) return;
+    if (part) hyPart(part);
+    else hyNote(note);
+    const b = $(part ? '#hy-' + part : '#hn-' + note);
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 130);
+    e.preventDefault();
+    return;
+  }
   if (!move && !id) return;
-  if (move) djMove(move);
-  else firePad(id);
-  const b = $(move ? '#mv-' + move : '#pad-' + id);
+  e.preventDefault(); // the slash key would open the browser's quick find
+  if (id) return e.shiftKey ? padStop(id) : padDown(id);
+  djMove(move);
+  const b = $('#mv-' + move);
   b.classList.add('hit');
   setTimeout(() => b.classList.remove('hit'), 130);
 });
+// The speakers take a moment to start the first time the page makes a sound (the sound engine's clock stood still for
+// about 0.7 s in tests). The sound engine starts on the first click or key anywhere, so it is ready when a pad is hit.
+addEventListener('pointerdown', () => engine.wake(), { once: true, capture: true });
+addEventListener('keydown', () => engine.wake(), { once: true, capture: true });
+// letting go of a key ends a held pad (horn, trumpet); so does leaving the page with a key still down
+addEventListener('keyup', (e) => {
+  const id = PAD_KEYS[e.code];
+  if (id) padUp(id);
+});
+addEventListener('blur', () => HELD.forEach(padUp));
 
 const fxOn = []; // effects that are sounding, or about to: { name, t0, t1 } in page time
 engine.on((type, d) => {
   if (type === 'log') log(d);
+  if (type === 'hybrid') {
+    if (d.text) log(d.text);
+    renderHybrid();
+  }
   if (type === 'fx') {
     const t0 = performance.now() + d.in * 1000;
     fxOn.push({ name: d.name, t0, t1: t0 + Math.max(0.2, d.dur) * 1000 });
+  }
+  if (type === 'fxcut') {
+    const at = performance.now() + d.in * 1000;
+    for (const f of fxOn) if (f.name === d.name && f.t1 > at) f.t1 = Math.max(f.t0 + 120, at);
   }
   if (type === 'track') {
     app.history.push(d.track);
@@ -772,6 +853,94 @@ function transCurves(type) {
   return [A.join(' '), B.join(' ')];
 }
 
+// ---------- Hybrid DJ: live instruments ----------
+function hySwitch(on) {
+  engine.hybrid(on);
+  store('hybrid', on ? '1' : '0');
+  if (on) {
+    const where = app.source === 'famous' ? ' With famous songs they jam with the AI DJ between songs (YouTube songs cannot be measured for tempo or key).' : isSongs() ? ' On real songs the bass and the lead wait until the song\'s key is found.' : '';
+    log(`Hybrid DJ on: a drum machine, a bass synth, a lead synth and percussion play live over the music, on the beat and in key. ${engine.hy.ai ? 'The AI DJ brings them in and out.' : 'You play them (keys 7 to 0, notes J K L ; U I O P).'}${where}`);
+  } else log('Hybrid DJ off.');
+  renderHybrid();
+}
+// One click on an instrument: next pattern, and after the third, off. The listener takes over from the AI.
+function hyPart(id) {
+  const H = engine.hy;
+  if (!H.on) return;
+  if (H.ai) {
+    H.ai = false;
+    store('hyAi', '0');
+    log('You took over the live instruments. Press "AI plays them" to give them back.');
+  }
+  const p = H.parts[id];
+  if (!p.on) engine.hybridPart(id, true, 0);
+  else if (p.pat < 2) engine.hybridPart(id, true, p.pat + 1);
+  else engine.hybridPart(id, false);
+  const q = H.parts[id];
+  log(q.on ? `${HYBRID[id].name}: ${HYBRID[id].pats[q.pat].toLowerCase()}.` : `${HYBRID[id].name} out.`);
+}
+function hyNote(n) {
+  if (!engine.hy.on) return;
+  engine.wake().then((ok) => ok && engine.hybridNote(n));
+}
+function renderHybrid() {
+  const H = engine.hy;
+  const sw = $('#hy-on');
+  if (!sw) return;
+  document.body.classList.toggle('hybrid', H.on);
+  sw.innerHTML = `<i></i>${H.on ? 'Live: ON' : 'Live: OFF'}<small>live instruments</small>`;
+  sw.classList.toggle('sel', H.on);
+  $('#hy-mode').innerHTML = `<i></i>${H.ai ? 'AI plays them' : 'You play them'}<small>${H.ai ? 'click to play them yourself' : 'click to give them to the AI'}</small>`;
+  for (const id of HYBRID_ORDER) {
+    const p = H.parts[id];
+    const b = $('#hy-' + id);
+    b.innerHTML = `<i></i>${HYBRID[id].name}<small>${H.on && p.on ? esc(HYBRID[id].pats[p.pat]) : 'off'}</small><kbd>${[7, 8, 9, 0][HYBRID_ORDER.indexOf(id)]}</kbd>`;
+    b.classList.toggle('sel', H.on && p.on);
+    b.disabled = !H.on;
+  }
+  const k = engine.ctx ? engine.padKey() : null;
+  NOTE_KEYS.forEach((_, n) => {
+    const b = $('#hn-' + n);
+    b.disabled = !H.on;
+    b.querySelector('.hy-n').textContent = k ? NOTES[((k(n) % 12) + 12) % 12] : String(n + 1);
+  });
+}
+
+// ---------- Goa parties: one tap picks the DJ type, the atmosphere and the playlist ----------
+function markParty(id) {
+  app.party = id;
+  document.querySelectorAll('#goa .chip').forEach((c) => c.classList.toggle('sel', c.dataset.id === id));
+}
+function pickParty(P) {
+  markParty(P.id);
+  const found = (FAMOUS[P.style] || []).find(([, name]) => P.find && P.find.test(name));
+  if (found) store('list.' + P.style, found[0]);
+  // the wedding brings its own DJ on the mic; the next party puts the AI DJ back to its own habits (unless the listener
+  // has chosen a style since)
+  const book = P.book || (app.partyBook && moves.book === app.partyBook ? 'auto' : moves.book);
+  app.partyBook = P.book || '';
+  if (book !== moves.book) {
+    moves.set(book);
+    store('book', book);
+  }
+  log(`Goa party: ${P.name}. ${STYLES[P.style].name} DJ, ${ATMOS[P.atmos].name} atmosphere${found && app.source === 'famous' ? `, playlist "${found[1]}"` : ''}${P.book ? `, played like ${BOOKS[P.book].like}` : ''}.`);
+  const same = P.style === app.style;
+  choose(P.style, P.atmos);
+  if (same) renderOpts(); // the playlist and the style chips show the party's choice
+  showConsole();
+}
+function renderParties() {
+  const box = $('#goa');
+  GOA.forEach((P) => {
+    const chip = el('button', 'chip', `${esc(P.name)}<small>${esc(P.desc)} · ${esc(STYLES[P.style].name)}, ${esc(ATMOS[P.atmos].name)}</small>`);
+    chip.type = 'button';
+    chip.dataset.id = P.id;
+    chip.style.setProperty('--c1', STYLES[P.style].color);
+    chip.addEventListener('click', () => pickParty(P));
+    box.append(chip);
+  });
+}
+
 function renderCards() {
   const wrap = $('#cards');
   STYLE_ORDER.forEach((id) => {
@@ -789,6 +958,7 @@ function renderCards() {
       <div class="legends">In the style of ${S.famous.slice(0, 3).map((f) => esc(f.name)).join(', ')}</div>
       <div class="go">Play this DJ <span>▶</span></div>`;
     card.addEventListener('click', () => {
+      markParty('');
       choose(id, app.atmos);
       showConsole();
     });
@@ -801,16 +971,48 @@ function renderCards() {
     $('#quick').append(q);
   });
   PAD_ROWS.forEach(([group, pads], r) => {
-    const row = el('div', 'pad-row g' + r);
+    const row = el('div', 'pad-row g' + (r === 3 ? 5 : r));
     row.append(el('span', '', group));
     pads.forEach(([id, name, key]) => {
       const b = el('button', 'pad', `<i></i>${name}<kbd>${key}</kbd>`);
       b.type = 'button';
       b.id = 'pad-' + id;
-      b.title = `${name} · key ${key}`;
-      b.addEventListener('click', () => firePad(id));
+      b.title = `${name} · key ${key}${HELD.includes(id) ? ' · sounds while held: tap for a short blast, hold for a long one' : ''} · Shift and the pad stops it`;
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault(); // the sound starts now, on the press, not when the button is let go
+        try {
+          b.setPointerCapture(e.pointerId); // the let-go is heard even if the pointer slides off the pad
+        } catch {}
+        if (e.shiftKey) padStop(id);
+        else padDown(id);
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => padUp(id));
+      b.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on a phone holds the horn, not a menu
+      // a pad reached with the keyboard (Tab, then Enter or Space) still plays
+      b.addEventListener('click', (e) => {
+        if (e.detail !== 0) return;
+        padDown(id);
+        setTimeout(() => padUp(id), 180);
+      });
       row.append(b);
     });
+    if (r === 3) {
+      // how loud the horn and the brass are: set by measurement to sit level with the music; this is the listener's say
+      const lv = el('label', 'pad-level', `<span>Horn &amp; brass level</span><input type="range" min="0" max="150" step="5" id="brass-level" aria-label="Horn and brass level"><b id="brass-level-v"></b>`);
+      row.append(lv);
+      const input = lv.querySelector('input');
+      const show = () => {
+        engine.brassLevel = +input.value / 100;
+        lv.querySelector('b').textContent = input.value + '%';
+      };
+      input.value = String(Math.max(0, Math.min(150, Number(store('brassLevel') || 100))));
+      show();
+      input.addEventListener('input', () => {
+        show();
+        store('brassLevel', input.value);
+      });
+    }
     $('#pads').append(row);
   });
   // the DJ moves: what the AI DJ does to a famous song while it plays, also by hand (keys 1 to 6)
@@ -825,6 +1027,51 @@ function renderCards() {
     mrow.append(b);
   });
   $('#pads').append(mrow);
+  // Hybrid DJ: live instruments over the decks (a switch, who plays them, the four instruments, and notes to play)
+  const hrow = el('div', 'pad-row g4 hy-row');
+  hrow.append(el('span', '', 'Hybrid DJ'));
+  const sw = el('button', 'pad hy-switch', '');
+  sw.type = 'button';
+  sw.id = 'hy-on';
+  sw.title = 'Live instruments over the music: a drum machine, a bass synth, a lead synth and percussion';
+  sw.addEventListener('click', () => hySwitch(!engine.hy.on));
+  const mode = el('button', 'pad hy-mode', '');
+  mode.type = 'button';
+  mode.id = 'hy-mode';
+  mode.title = 'Who plays the instruments: the AI DJ, or you';
+  mode.addEventListener('click', () => {
+    if (!engine.hy.on) return hySwitch(true);
+    engine.hy.ai = !engine.hy.ai;
+    engine.hy.planned = false;
+    store('hyAi', engine.hy.ai ? '1' : '0');
+    log(engine.hy.ai ? 'The AI DJ plays the live instruments again.' : 'You play the live instruments: click one (or keys 7 to 0) to bring it in and change its pattern.');
+    renderHybrid();
+  });
+  hrow.append(sw, mode);
+  HYBRID_ORDER.forEach((id, i) => {
+    const b = el('button', 'pad hy-part', '');
+    b.type = 'button';
+    b.id = 'hy-' + id;
+    b.title = `${HYBRID[id].name} · key ${[7, 8, 9, 0][i]} · each click: next pattern, then off`;
+    b.addEventListener('click', () => hyPart(id));
+    hrow.append(b);
+  });
+  $('#pads').append(hrow);
+  const nrow = el('div', 'pad-row g4 hy-notes');
+  nrow.id = 'hy-notes';
+  nrow.append(el('span', '', 'Notes'));
+  NOTE_LABELS.forEach((key, n) => {
+    const b = el('button', 'pad', `<i></i><b class="hy-n"></b><kbd>${esc(key)}</kbd>`);
+    b.type = 'button';
+    b.id = 'hn-' + n;
+    b.title = `Play a note in the key of the music · key ${key}`;
+    b.addEventListener('click', () => hyNote(n));
+    nrow.append(b);
+  });
+  $('#pads').append(nrow);
+  if (store('hyAi') === '0') engine.hy.ai = false;
+  if (store('hybrid') === '1') engine.hy.on = true;
+  renderHybrid();
   const at = $('#atmos');
   ATMOS_ORDER.forEach((id) => {
     const A = ATMOS[id];
@@ -878,22 +1125,25 @@ async function renderOpts() {
   } else {
     box.innerHTML = `<div class="opt"><h4>Famous songs for ${esc(S.name)}${app.style ? '' : ' · choose a DJ type above for the others'}</h4><div class="chips sm" id="lists"><span class="hint">Loading the playlists…</span></div></div>
       <div class="opt"><h4>How the AI DJ plays · built from the world's top five DJs</h4><div class="chips sm" id="books"></div></div>
+      <div class="opt"><h4>Or play like a DJ at work</h4><div class="chips sm" id="jobs"></div></div>
       <div class="opt"><h4>DJ voice: short shouts and countdowns</h4><div class="chips sm" id="voice"></div></div>
       <div class="opt"><h4>How long each song plays</h4><div class="chips sm" id="pace"></div></div>
       <div class="opt"><h4>Or play your own YouTube playlist</h4><form class="own" id="own"><input id="own-url" placeholder="Paste a YouTube playlist link" autocomplete="off" spellcheck="false"><button class="btn ghost">Use this playlist</button></form></div>`;
     const bookBox = $('#books');
-    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.like ? `like ${b.like}: ${b.desc}` : `${S.name} decides`])].forEach(([id, name, desc]) => {
-      const chip = el('button', 'chip' + (id === moves.book ? ' sel' : ''), `${esc(name)}<small>${esc(desc)}</small>`);
+    const jobBox = $('#jobs');
+    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.group === 'job' ? b.desc : b.like ? `like ${b.like}: ${b.desc}` : `${S.name} decides`])].forEach(([id, name, desc]) => {
+      const chip = el('button', 'chip book' + (id === moves.book ? ' sel' : ''), `${esc(name)}<small>${esc(desc)}</small>`);
       chip.type = 'button';
       chip.addEventListener('click', () => {
         moves.set(id);
         store('book', id);
-        bookBox.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', c === chip));
+        app.partyBook = '';
+        document.querySelectorAll('.chip.book').forEach((c) => c.classList.toggle('sel', c === chip));
         const dj = $('#pace .chip small');
         if (dj) dj.textContent = djPaceText(app.style || 'house');
-        log(id === 'off' ? 'DJ moves off: the AI DJ only mixes from song to song.' : id === 'auto' ? `DJ moves: the ${STYLES[app.style || 'house'].name} DJ decides.` : `The AI DJ now plays in the style of ${BOOKS[id].like}: ${BOOKS[id].desc}.`);
+        log(id === 'off' ? 'DJ moves off: the AI DJ only mixes from song to song.' : id === 'auto' ? `DJ moves: the ${STYLES[app.style || 'house'].name} DJ decides.` : BOOKS[id].group === 'job' ? `The AI DJ now plays like ${BOOKS[id].like}: ${BOOKS[id].desc}.` : `The AI DJ now plays in the style of ${BOOKS[id].like}: ${BOOKS[id].desc}.`);
       });
-      bookBox.append(chip);
+      (BOOKS[id] && BOOKS[id].group === 'job' ? jobBox : bookBox).append(chip);
     });
     const voiceBox = $('#voice');
     [[true, 'On', "now and then, in this computer's own voice"], [false, 'Off', 'no voice']].forEach(([on, name, desc]) => {
@@ -1162,6 +1412,8 @@ function frame(now) {
 
   const mv = fv ? moves.view() : null;
   for (const [id] of MOVES) $('#mv-' + id).classList.toggle('lit', !!mv && mv.kind === id);
+  if (engine.hy.on) for (const id of HYBRID_ORDER) $('#hy-' + id).classList.toggle('lit', engine.hyLit(id));
+  if (engine.hy.on) $('#hy-notes').classList.toggle('lit', engine.hyLit('keys'));
   if (fv) drawFamous(fv, engine.bridgeState(), dt, fxLevel, mv);
   if (st) {
     setText('#pill-bpm', st.bpm.toFixed(1) + ' BPM');
@@ -1210,6 +1462,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+renderParties();
 renderCards();
 knobNames();
 $('#go-console').addEventListener('click', showConsole);

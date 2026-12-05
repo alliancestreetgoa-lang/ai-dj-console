@@ -99,6 +99,13 @@ const SUBJECTS = {
   afro: 'afro OR afrobeat OR afrobeats OR "afro house" OR amapiano OR african',
   bollywood: 'bollywood OR hindi OR bhangra OR desi OR punjabi OR india OR indian',
   pop: 'pop OR "synth pop" OR synthpop OR disco OR "nu disco" OR "dance pop" OR "electro pop"',
+  trance: 'trance OR "progressive trance" OR "uplifting trance" OR "vocal trance"',
+  psytrance: 'psytrance OR "psy trance" OR "goa trance" OR "full on" OR "dark psy" OR psychedelic',
+  dubstep: 'dubstep OR "bass music" OR brostep OR riddim',
+  hardstyle: 'hardstyle OR "hard dance" OR hardcore OR gabber',
+  lounge: 'lounge OR chillout OR "chill out" OR downtempo OR "trip hop" OR "chill house" OR ambient',
+  retro: 'disco OR "italo disco" OR funk OR "synth pop" OR eurodance OR "nu disco" OR 80s',
+  open: '"dance pop" OR reggaeton OR moombahton OR dancehall OR "hip hop" OR pop OR dance',
 };
 const freeIndex = new Map(); // id -> track (only songs offered here can be fetched)
 const freePages = new Map(); // DJ type -> how many pages of results the library has

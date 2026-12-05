@@ -1,5 +1,6 @@
 // AI DJ engine: generates every sound in the browser (no audio files) and mixes two decks automatically.
 import { STYLES, ATMOS } from './styles.js';
+import { HornMethods, HOLD, CHOKE, CHOKE_CUTS, OWN_VOICE } from './horns.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -165,6 +166,138 @@ const MUSIC = {
     chordType: 'keys', leadType: 'pluck', leadDensity: 0.4, cut: 2200, pump: 0.4, delay: 0.14,
     sections: [['intro', 4, 'c'], ['verse', 8, 'kshb'], ['pre', 4, 'hcr'], ['chorus', 16, 'kshbcl'], ['verse', 8, 'kshbc'], ['chorus', 8, 'kshbcl']],
   },
+  trance: {
+    variants: [
+      // uplifting: the rolling bass on the three sixteenths after every kick
+      { name: 'uplifting', bpm: [136, 140], swing: 0, kick: four, snare: [4, 12], hat: all16(0.07, 0), ohat: off, bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((s) => ({ s, rel: 0, len: 1 })), bassType: 'psy' },
+      { name: 'progressive', bpm: [130, 134], swing: 0, kick: four, snare: [4, 12], hat: all16(0.08, 0), ohat: off, perc: [3, 11], bass: off.map((s) => ({ s, rel: 0, len: 2 })), bassType: 'saw' },
+      { name: 'vocal trance', bpm: [136, 140], swing: 0, kick: four, snare: [4, 12], hat: all16(0.06, 0), ohat: off, bass: off.map((s) => ({ s, rel: 0, len: 2 })), bassType: 'pluck' },
+    ],
+    clap: true,
+    kickP: { f0: 180, f1: 46, sweep: 0.07, dec: 0.3, gain: 1.05 },
+    scales: ['minor', 'major'],
+    progsBy: { minor: [[0, 5, 2, 6], [5, 6, 0, 0], [0, 6, 5, 4], [0, 3, 5, 6]], major: [[5, 3, 0, 4], [0, 4, 5, 3], [3, 4, 5, 5]] },
+    chordBars: 1,
+    seventh: false,
+    // the trance gate: chords chopped into sixteenths
+    chordRhythms: [[0, 2, 3, 6, 8, 10, 11, 14].map((s) => ({ s, len: 1 })), [{ s: 0, len: 3 }, { s: 3, len: 3 }, { s: 6, len: 2 }, { s: 8, len: 3 }, { s: 11, len: 3 }, { s: 14, len: 2 }], [{ s: 0, len: 16 }]],
+    chordType: 'supersaw', leadType: 'sawlead', leadDensity: 0.5, cut: 2700, pump: 0.5, delay: 0.26,
+    sections: [['intro', 16, 'kh'], ['groove', 16, 'kshb'], ['break', 16, 'cl'], ['build', 8, 'crz'], ['drop', 16, 'kshbcl'], ['outro', 16, 'khb']],
+  },
+  psytrance: {
+    variants: [
+      // full-on: the kick, then three bass notes before the next kick ("kick, bass, bass, bass")
+      { name: 'full-on', bpm: [142, 146], swing: 0, kick: four, snare: [4, 12], hat: all16(0.1, 0), ohat: off, bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((s) => ({ s, rel: 0, len: 1 })), bassType: 'psy' },
+      { name: 'goa trance', bpm: [138, 144], swing: 0, kick: four, snare: [12], hat: all16(0.12, 0), ohat: off, perc: [3, 7, 11], bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((s, i) => ({ s, rel: i % 6 === 5 ? 7 : 0, len: 1 })), bassType: 'psy' },
+      { name: 'dark psy', bpm: [148, 150], swing: 0, kick: four, snare: [], hat: all16(0.14, 0), ohat: off, perc: [6, 9, 14], bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((s) => ({ s, rel: 0, len: 1 })), bassType: 'psy' },
+    ],
+    clap: false,
+    snareP: { dec: 0.12, f: 2600, tone: 220 },
+    snareVel: 0.5,
+    kickP: { f0: 170, f1: 52, sweep: 0.045, dec: 0.17, gain: 1.15 },
+    scales: ['phrygian', 'desi', 'minor'],
+    progsBy: { phrygian: [[0, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 6]], desi: [[0, 0, 1, 0], [0, 1, 0, 0]], minor: [[0, 0, 0, 5], [0, 0, 6, 0]] },
+    chordBars: 4,
+    seventh: false,
+    chordRhythms: [[{ s: 0, len: 16 }]],
+    chordType: 'pad', leadType: 'acid', leadDensity: 0.7, cut: 1300, pump: 0.12, delay: 0.38,
+    sections: [['intro', 16, 'kh'], ['build', 16, 'khb'], ['main', 16, 'kshbl'], ['break', 8, 'cl'], ['peak', 32, 'kshbcl'], ['outro', 16, 'khb']],
+  },
+  dubstep: {
+    variants: [
+      // half-time: the snare on the third beat makes 140 BPM feel like 70
+      { name: 'half-time', swing: 0.04, kick: [0, 10], snare: [8], hat: [0.22, 0, 0.12, 0, 0.22, 0, 0.12, 0.1, 0.22, 0, 0.12, 0, 0.22, 0, 0.12, 0.1], ohat: [], bass: [{ s: 0, rel: 0, len: 4 }, { s: 6, rel: 0, len: 2 }, { s: 8, rel: 0, len: 4 }, { s: 12, rel: 5, len: 2 }, { s: 14, rel: 6, len: 2 }], bassType: 'wobble' },
+      { name: 'brostep', swing: 0, kick: [0, 3, 10], snare: [8], hat: [0.2, 0, 0.14, 0, 0.2, 0, 0.14, 0, 0.2, 0, 0.14, 0, 0.2, 0, 0.14, 0.12], ohat: [], bass: [{ s: 0, rel: 0, len: 2 }, { s: 2, rel: 0, len: 2 }, { s: 4, rel: 0, len: 1 }, { s: 6, rel: 0, len: 2 }, { s: 10, rel: 0, len: 2 }, { s: 12, rel: 3, len: 2 }, { s: 14, rel: 0, len: 2 }], bassType: 'growl' },
+    ],
+    clap: false,
+    snareP: { dec: 0.24, f: 1700, tone: 185 },
+    kickP: { f0: 150, f1: 44, sweep: 0.07, dec: 0.42, gain: 1.15 },
+    scales: ['minor', 'phrygian'],
+    progs: [[0, 0, 5, 6], [0, 5, 3, 4], [0, 0, 0, 5]],
+    chordBars: 2,
+    seventh: false,
+    chordRhythms: [[{ s: 0, len: 16 }]],
+    chordType: 'pad', leadType: 'bell', leadDensity: 0.28, cut: 1600, pump: 0.35, delay: 0.25,
+    sections: [['intro', 8, 'hc'], ['build', 8, 'hcrz'], ['drop', 16, 'kshb'], ['break', 8, 'cl'], ['build', 8, 'crz'], ['drop', 16, 'kshbl'], ['outro', 8, 'kh']],
+  },
+  hardstyle: {
+    variants: [
+      // the reverse bass: a distorted bass note on the off-beat after every kick
+      { name: 'euphoric', swing: 0, kick: four, snare: [4, 12], hat: all16(0.07, 0), ohat: off, bass: off.map((s) => ({ s, rel: 0, len: 2 })), bassType: 'hard' },
+      { name: 'raw', swing: 0, kick: four, snare: [4, 12], hat: all16(0.1, 0), ohat: off, perc: [3, 11, 14], bass: [2, 3, 6, 7, 10, 11, 14, 15].map((s) => ({ s, rel: 0, len: 1 })), bassType: 'hard' },
+    ],
+    clap: true,
+    kickP: { f0: 240, f1: 52, sweep: 0.06, dec: 0.34, gain: 1.05, drive: 8 },
+    scales: ['minor', 'major'],
+    progsBy: { minor: [[0, 5, 2, 6], [0, 5, 6, 4], [5, 6, 0, 0]], major: [[5, 3, 0, 4], [0, 4, 5, 3]] },
+    chordBars: 1,
+    seventh: false,
+    chordRhythms: [[{ s: 0, len: 4 }, { s: 4, len: 4 }, { s: 8, len: 4 }, { s: 12, len: 4 }], [{ s: 0, len: 16 }]],
+    chordType: 'supersaw', leadType: 'screech', leadDensity: 0.5, cut: 2800, pump: 0.55, delay: 0.2,
+    sections: [['intro', 8, 'kh'], ['main', 16, 'kshb'], ['break', 16, 'cl'], ['build', 8, 'crz'], ['drop', 16, 'kshbcl'], ['outro', 8, 'khb']],
+  },
+  lounge: {
+    calm: true, // no impact sounds when a section starts
+    variants: [
+      { name: 'downtempo', bpm: [88, 98], swing: 0.16, shaker: true, kick: [0, 7, 10], snare: [4, 12], hat: [0.12, 0, 0.08, 0.05, 0.12, 0, 0.08, 0, 0.12, 0, 0.08, 0.05, 0.12, 0, 0.08, 0], ohat: [], bass: [{ s: 0, rel: 0, len: 4 }, { s: 7, rel: 0, len: 2 }, { s: 10, rel: 4, len: 4 }], bassType: 'sub' },
+      { name: 'chill house', bpm: [108, 116], swing: 0.1, shaker: true, kick: four, snare: [4, 12], hat: all16(0.07, 0), ohat: off, bass: [{ s: 0, rel: 0, len: 3 }, { s: 6, rel: 0, len: 2 }, { s: 10, rel: 4, len: 3 }, { s: 14, rel: 0, len: 2 }], bassType: 'sub' },
+      // bossa lounge: rim clicks in a bossa nova pattern over a soft kick
+      { name: 'bossa lounge', bpm: [96, 104], swing: 0.08, shaker: true, kick: [0, 6, 8, 14], snare: [], rim: [0, 3, 6, 10, 13], hat: [0.1, 0.05, 0.08, 0.05, 0.1, 0.05, 0.08, 0.05, 0.1, 0.05, 0.08, 0.05, 0.1, 0.05, 0.08, 0.05], ohat: [], conga: [{ s: 7, f: 220, v: 0.25 }, { s: 15, f: 330, v: 0.2 }], bass: [{ s: 0, rel: 0, len: 3 }, { s: 6, rel: 4, len: 2 }, { s: 8, rel: 0, len: 3 }, { s: 14, rel: 4, len: 2 }], bassType: 'sub' },
+    ],
+    clap: false,
+    snareP: { dec: 0.09, f: 3200, tone: 170 },
+    snareVel: 0.35,
+    fill: 'conga',
+    kickP: { f0: 105, f1: 46, sweep: 0.08, dec: 0.28, gain: 0.75 },
+    scales: ['dorian', 'major', 'minor'],
+    progsBy: { dorian: [[0, 3, 0, 3], [1, 4, 0, 0], [0, 6, 3, 4]], major: [[0, 5, 1, 4], [3, 2, 1, 4], [0, 3, 1, 4]], minor: [[0, 3, 6, 2], [0, 5, 3, 4]] },
+    chordBars: 1,
+    seventh: true,
+    chordRhythms: [[{ s: 0, len: 6 }, { s: 6, len: 4 }, { s: 12, len: 3 }], [{ s: 0, len: 15 }], [{ s: 2, len: 2 }, { s: 7, len: 3 }, { s: 12, len: 3 }]],
+    chordType: 'rhodes', leadType: 'kalimba', leadDensity: 0.2, cut: 1300, pump: 0.08, delay: 0.32,
+    sections: [['intro', 8, 'c'], ['groove', 16, 'kphbc'], ['main', 16, 'ksphbcl'], ['break', 8, 'cl'], ['main', 16, 'ksphbcl'], ['outro', 8, 'kphc']],
+  },
+  retro: {
+    variants: [
+      // disco: the octave bass jumping on the eighths, and sixteenth hats
+      { name: 'disco', bpm: [114, 122], swing: 0.03, kick: four, snare: [4, 12], hat: [0.18, 0, 0.1, 0.12, 0.18, 0, 0.1, 0.12, 0.18, 0, 0.1, 0.12, 0.18, 0, 0.1, 0.12], ohat: off, bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s, i) => ({ s, rel: i % 2 ? 7 : 0, len: 2 })), bassType: 'pluck' },
+      // 80s synth-pop: a driving eighth-note synth bass and a big snare on two and four
+      { name: '80s synth-pop', bpm: [112, 122], swing: 0, kick: [0, 8, 10], snare: [4, 12], hat: all16(0.1, 0), ohat: [], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => ({ s, rel: 0, len: 1 })), bassType: 'saw' },
+      { name: '90s eurodance', bpm: [124, 132], swing: 0, kick: four, snare: [4, 12], hat: all16(0.08, 0), ohat: off, bass: off.map((s) => ({ s, rel: 0, len: 2 })), bassType: 'saw' },
+    ],
+    clap: true,
+    kickP: { f0: 140, f1: 50, sweep: 0.07, dec: 0.28, gain: 1 },
+    scales: ['minor', 'major', 'dorian'],
+    progsBy: { major: [[0, 5, 3, 4], [0, 3, 4, 3], [0, 4, 5, 3]], minor: [[0, 5, 6, 4], [0, 3, 6, 5], [0, 6, 5, 6]], dorian: [[0, 3, 0, 3], [0, 3, 6, 3]] },
+    chordBars: 1,
+    seventh: true,
+    chordRhythms: [[2, 6, 10, 14].map((s) => ({ s, len: 1 })), [{ s: 0, len: 3 }, { s: 3, len: 3 }, { s: 8, len: 2 }, { s: 12, len: 4 }], [{ s: 0, len: 16 }]],
+    chordType: 'strings', leadType: 'pluck', leadDensity: 0.4, cut: 2100, pump: 0.3, delay: 0.16,
+    sections: [['intro', 8, 'kh'], ['verse', 16, 'kshb'], ['chorus', 16, 'kshbcl'], ['break', 8, 'hcb'], ['chorus', 16, 'kshbcl'], ['outro', 8, 'kshb']],
+  },
+  // Open format: a different genre every few tracks. Each groove brings its own sounds (recipe), in place of the
+  // DJ type's own.
+  open: {
+    keep: 0.25, // how often the next track stays in the same groove
+    variants: [
+      { name: 'hip-hop', bpm: [86, 96], swing: 0.2, kick: [0, 7, 10], snare: [4, 12], hat: [0.3, 0, 0.18, 0, 0.3, 0, 0.18, 0, 0.3, 0, 0.18, 0, 0.3, 0, 0.18, 0.1], ohat: [], bass: [{ s: 0, rel: 0, len: 5 }, { s: 7, rel: 0, len: 2 }, { s: 10, rel: 7, len: 4 }], bassType: '808', recipe: { clap: false, chordType: 'keys', leadType: 'bell', pump: 0.15 } },
+      // reggaeton: the dembow, "boom, ch-boom, chick"
+      { name: 'reggaeton', bpm: [90, 98], swing: 0, kick: four, snare: [3, 6, 11, 14], hat: [0.2, 0, 0.12, 0, 0.2, 0, 0.12, 0, 0.2, 0, 0.12, 0, 0.2, 0, 0.12, 0], ohat: [], bass: [{ s: 0, rel: 0, len: 3 }, { s: 3, rel: 0, len: 3 }, { s: 6, rel: 0, len: 2 }, { s: 8, rel: 0, len: 3 }, { s: 11, rel: 0, len: 3 }, { s: 14, rel: 0, len: 2 }], bassType: 'sub', recipe: { chordType: 'stab', leadType: 'pluck' } },
+      { name: 'afrobeats', bpm: [100, 108], swing: 0.12, shaker: true, kick: [0, 6, 8, 14], snare: [4, 12], hat: [0.18, 0.06, 0.12, 0.06, 0.18, 0.06, 0.12, 0.06, 0.18, 0.06, 0.12, 0.06, 0.18, 0.06, 0.12, 0.08], ohat: [], rim: [3, 11], conga: [{ s: 3, f: 330, v: 0.3 }, { s: 10, f: 220, v: 0.35 }], bass: [{ s: 0, rel: 0, len: 3 }, { s: 6, rel: 0, len: 2 }, { s: 8, rel: 4, len: 3 }, { s: 14, rel: 0, len: 2 }], bassType: 'sub', recipe: { leadType: 'kalimba', fill: 'conga' } },
+      { name: 'bollywood bounce', bpm: [96, 106], swing: 0, kick: four, snare: [3, 6, 11, 14], hat: [0.24, 0, 0.14, 0, 0.24, 0, 0.14, 0, 0.24, 0, 0.14, 0, 0.24, 0, 0.14, 0], ohat: [], conga: [{ s: 0, f: 92, v: 0.6 }, { s: 3, f: 430, v: 0.4 }, { s: 6, f: 92, v: 0.5 }, { s: 10, f: 430, v: 0.4 }, { s: 12, f: 92, v: 0.5 }], bass: [{ s: 0, rel: 0, len: 3 }, { s: 6, rel: 0, len: 2 }, { s: 8, rel: 0, len: 3 }, { s: 14, rel: 4, len: 2 }], bassType: 'sub', recipe: { scales: ['desi', 'minor'], progsBy: null, progs: [[0, 1, 0, 3], [0, 0, 1, 0], [0, 5, 6, 4]], leadType: 'tumbi', chordType: 'stab', fill: 'dhol' } },
+      { name: 'house', bpm: [122, 126], swing: 0.06, kick: four, snare: [4, 12], hat: all16(0.1, 0), ohat: off, bass: [{ s: 2, rel: 0, len: 2 }, { s: 6, rel: 0, len: 2 }, { s: 10, rel: 7, len: 2 }, { s: 14, rel: 0, len: 2 }], bassType: 'pluck', recipe: { chordType: 'keys', leadType: 'pluck', pump: 0.45 } },
+      { name: 'big room', bpm: [126, 128], swing: 0, kick: four, snare: [4, 12], hat: all16(0.08, 0), ohat: off, bass: off.map((s) => ({ s, rel: 0, len: 2 })), bassType: 'saw', recipe: { chordType: 'supersaw', leadType: 'sawlead', pump: 0.6 } },
+    ],
+    clap: true,
+    kickP: { f0: 150, f1: 50, sweep: 0.07, dec: 0.3, gain: 1 },
+    scales: ['minor', 'major'],
+    progsBy: { minor: [[0, 5, 6, 4], [0, 3, 5, 4], [0, 6, 5, 6]], major: [[0, 4, 5, 3], [5, 3, 0, 4]] },
+    chordBars: 1,
+    seventh: false,
+    chordRhythms: [[{ s: 0, len: 3 }, { s: 3, len: 3 }, { s: 6, len: 2 }, { s: 10, len: 2 }, { s: 12, len: 3 }], [{ s: 2, len: 2 }, { s: 6, len: 2 }, { s: 10, len: 2 }, { s: 14, len: 2 }]],
+    chordType: 'keys', leadType: 'pluck', leadDensity: 0.4, cut: 2100, pump: 0.35, delay: 0.14,
+    sections: [['intro', 4, 'kh'], ['verse', 8, 'kshb'], ['hook', 16, 'kshbcl'], ['verse', 8, 'kshbc'], ['hook', 8, 'kshbcl']],
+  },
 };
 
 // How each transition type works: how many bars it lasts, and where the new track enters.
@@ -197,11 +330,18 @@ const BRIDGE = {
   afro: { sec: [['tops', 2, 'ph'], ['drop', 2, 'kphb']], cut: 2, fade: 'smooth', fill: true, top: 2.5, level: 0.75 },
   bollywood: { sec: [['tops', 1, 'p'], ['drop', 2, 'ksph']], cut: 1, fade: 'roll', fill: true, top: 2, level: 0.7 },
   pop: { sec: [['tops', 1, 'h'], ['drop', 2, 'ksh']], cut: 1, fade: 'roll', riser: [0, 1], fill: true, top: 6, level: 1.1 },
+  trance: { sec: [['build', 2, 'hr'], ['drop', 2, 'kshb']], cut: 2, fade: 'smooth', riser: [0, 2], top: 4 },
+  psytrance: { sec: [['tops', 2, 'hb'], ['drop', 2, 'khb']], cut: 2, fade: 'late', riser: [0, 2], fill: true, top: 4 },
+  dubstep: { sec: [['build', 2, 'r'], ['drop', 2, 'kshb']], cut: 2, fade: 'half', riser: [0, 2], top: 1.5, loud: 3, level: 1.2 },
+  hardstyle: { sec: [['build', 2, 'r'], ['drop', 2, 'ksb']], cut: 2, fade: 'half', riser: [0, 2], top: 1.5, loud: 3 },
+  lounge: { sec: [['tops', 2, 'ph'], ['drop', 2, 'kphc']], cut: 2, fade: 'smooth', top: 2, level: 0.7 },
+  retro: { sec: [['tops', 1, 'h'], ['drop', 2, 'kshb']], cut: 1, fade: 'roll', riser: [0, 1], fill: true, top: 5 },
+  open: { sec: [['wait', 1, ''], ['drop', 1, 'ksh']], cut: 1, fade: 'cut', scratch: true, level: 1.2 },
 };
 // The old song's volume (1 to 0) as the build-up goes from its start (p = 0) to the cut (p = 1).
 // How many times each pad's sound is turned up, so that all of them measure about as loud as each other
 // and are heard over a song. Set by measurement (see the README), not by ear.
-const PAD_GAIN = { horn: 4, scratch: 8, riser: 6, fill: 4, boom: 1.3, rewind: 7, siren: 3, laser: 4.5, whistle: 4.5, sweep: 5, kickroll: 1, hatroll: 10, drop808: 0.72, braam: 1.7, wobble: 1.9, hardkick: 1.4, logdrum: 1, phonk: 4.5, brake: 4 };
+const PAD_GAIN = { scratch: 8, riser: 6, fill: 4, boom: 1.3, rewind: 7, siren: 3, laser: 4.5, whistle: 4.5, sweep: 5, kickroll: 1, hatroll: 10, drop808: 0.72, braam: 1.7, wobble: 1.9, hardkick: 1.4, logdrum: 1, phonk: 4.5, brake: 4 };
 const FADE = {
   smooth: (p) => Math.cos((p * Math.PI) / 2), // a long, even fade
   late: (p) => (p < 0.5 ? 1 : Math.cos((p - 0.5) * Math.PI)), // held, then faded
@@ -219,6 +359,13 @@ const TITLE_WORDS = {
   afro: [['Savanna', 'Golden', 'Rising', 'Coastal', 'Mother', 'Ancient', 'Harbour', 'Ember'], ['Drums', 'Spirit', 'Ritual', 'Tide', 'Dance', 'Echoes', 'Rhythm', 'Sun']],
   bollywood: [['Mumbai', 'Desi', 'Monsoon', 'Rangeela', 'Filmi', 'Dhol', 'Jaipur', 'Midnight'], ['Dhamaka', 'Beat', 'Jalsa', 'Baraat', 'Nights', 'Tashan', 'Masti', 'Groove']],
   pop: [['Sunlit', 'Neon', 'Sugar', 'Velvet', 'Electric', 'Friday', 'Candy', 'Starlit'], ['Hearts', 'Chorus', 'Postcard', 'Skyline', 'Confetti', 'Heartbeat', 'Radio', 'Daydream']],
+  trance: [['Eternal', 'Silver', 'Northern', 'Infinite', 'Crystal', 'Euphoric', 'Distant', 'Celestial'], ['Skies', 'Horizon', 'Promise', 'Aurora', 'Memories', 'Light', 'Journey', 'Wings']],
+  psytrance: [['Anjuna', 'Cosmic', 'Shiva', 'Arambol', 'Fractal', 'Lunar', 'Jungle', 'Electric'], ['Sunrise', 'Mantra', 'Tribe', 'Spiral', 'Portal', 'Dimension', 'Ritual', 'Frequency']],
+  dubstep: [['Heavy', 'Rogue', 'Tectonic', 'Monster', 'Rusted', 'Hydraulic', 'Neon', 'Savage'], ['Wobble', 'Machine', 'Collapse', 'Riddim', 'Impact', 'Titan', 'Growl', 'Quake']],
+  hardstyle: [['Raw', 'Eternal', 'Iron', 'Warrior', 'Blazing', 'Unity', 'Legion', 'Thunder'], ['Spirit', 'Kick', 'Anthem', 'Rebellion', 'Victory', 'Flame', 'Forces', 'Heart']],
+  lounge: [['Velvet', 'Amber', 'Candlelit', 'Palm', 'Silk', 'Azure', 'Lazy', 'Golden'], ['Terrace', 'Hour', 'Breeze', 'Lagoon', 'Evening', 'Cocktail', 'Shores', 'Bossa']],
+  retro: [['Disco', 'Funky', 'Mirror', 'Roller', 'Neon', 'Boogie', 'Cosmic', 'Vinyl'], ['Fever', 'Nights', 'Ball', 'Machine', 'Strut', 'Train', 'Dancer', 'Heat']],
+  open: [['Midnight', 'Global', 'Party', 'Crowd', 'Festival', 'Wedding', 'Mixtape', 'Weekend'], ['Mashup', 'Rotation', 'Fusion', 'Session', 'Shuffle', 'Passport', 'Medley', 'Express']],
 };
 
 function genLead(r, density) {
@@ -238,11 +385,12 @@ function genLead(r, density) {
 export function makeTrack(styleId, atmosId, seed, hint = {}, prev = null) {
   const S = STYLES[styleId];
   const A = ATMOS[atmosId] || ATMOS.club;
-  const M = MUSIC[styleId];
+  const M0 = MUSIC[styleId];
   const r = rng(seed);
   // a DJ stays in one groove for a few tracks before changing it
-  const keep = prev && prev.style === styleId && prev.v && M.variants.includes(prev.v) && r() < 0.5;
-  const v = keep ? prev.v : pick(r, M.variants);
+  const keep = prev && prev.style === styleId && prev.v && M0.variants.includes(prev.v) && r() < (M0.keep ?? 0.5);
+  const v = keep ? prev.v : pick(r, M0.variants);
+  const M = v.recipe ? { ...M0, ...v.recipe } : M0; // a groove may bring its own sounds (open format)
   const range = v.bpm || S.bpm;
   let bpm = hint.bpm && hint.bpm >= range[0] - 4 && hint.bpm <= range[1] + 4 ? hint.bpm : range[0] + r() * (range[1] - range[0]);
   // a DJ moves tempo in small steps: stay within a few BPM of the track before
@@ -291,6 +439,7 @@ export function makeTrack(styleId, atmosId, seed, hint = {}, prev = null) {
     barSec,
     bars: bar,
     trans: S.transition.type,
+    M: M === M0 ? undefined : M,
   };
 }
 
@@ -313,7 +462,42 @@ function recipe(styleId, kind) {
 // The DJ's own beat between two famous songs: a few bars in the DJ type's groove (see BRIDGE).
 // intro: the opening of a set. There is no song to mix out of, so the recipe is shortened to about four seconds:
 // the build-up, then the full beat, and the first song comes in when it ends.
-export function makeBridge(styleId, seed, intro = false, kind = 'classic') {
+// ---- Hybrid DJ: the live instruments (names for the screen; the patterns are played in Engine.hybridStep) ----
+export const HYBRID = {
+  drums: { name: 'Drum machine', pats: ['Claps & hats', 'Ride & rim', 'Full kit'] },
+  bass: { name: 'Bass synth', pats: ['Off-beat pulse', 'Acid line', 'Rolling'] },
+  lead: { name: 'Lead synth', pats: ['Arp, eighths', 'Arp, sixteenths', 'Chord stabs'] },
+  perc: { name: 'Percussion', pats: ['Light', 'Groove', 'Full'] },
+};
+export const HYBRID_ORDER = ['drums', 'bass', 'lead', 'perc'];
+// the acid line: step, scale step from the chord's root (7 = the octave), accent, slide into the note
+// How loud each live instrument plays, for each of its three patterns, set by measurement on 5 Dec 2026 against the
+// AI music's usual level (about -8.5 dB RMS before the master, in its groove, verse, build and chorus parts):
+// claps & hats and the ride about 18 dB under the music, the full kit 7 dB under, the bass 10 under, the lead 11
+// under, percussion 13 under (15 for the light pattern). All four together sit about 6 dB under the music, so they
+// add to it without covering it. Percussion has three sounds: dhol, hand drums and metal.
+const HY_LEVEL = {
+  drums: [7.7, 5.45, 0.9],
+  bass: [1.49, 0.89, 1.1],
+  lead: [1.44, 1.83, 2.15],
+  perc: { hand: [2.27, 1.35, 1.27], dhol: [0.88, 0.81, 0.78], metal: [6.7, 6.7, 5.65] },
+};
+const HY_KEYS_LEVEL = 1.6; // the notes the listener plays: a little louder than the lead's own notes
+const HY_ACID = [
+  { s: 0, n: 0, a: 1 },
+  { s: 2, n: 7 },
+  { s: 3, n: 0, sl: 1 },
+  { s: 5, n: 2 },
+  { s: 6, n: 7, a: 1 },
+  { s: 8, n: 0 },
+  { s: 10, n: 4, sl: 1 },
+  { s: 11, n: 3 },
+  { s: 13, n: 7, a: 1 },
+  { s: 14, n: 0 },
+];
+
+// jam: Hybrid DJ, bars where the AI DJ's beat and the live instruments play together once the old song is out
+export function makeBridge(styleId, seed, intro = false, kind = 'classic', jam = 0) {
   const B = recipe(styleId, kind);
   const T = makeTrack(styleId, 'club', seed);
   const k = styleId === 'hiphop' && T.bpm > 120 ? 2 : 1; // trap is counted at double speed, so it gets twice the bars
@@ -330,6 +514,18 @@ export function makeBridge(styleId, seed, intro = false, kind = 'classic') {
     if (sec.length > 1 && !sec[0][2].includes('k')) sec = sec.map((q, i) => (i ? q : [q[0], q[1], 'k' + q[2]]));
     cutBars = sec.length > 1 ? sec[0][1] : 0;
     riser = B.riser ? [0, sec[0][1]] : null;
+  } else if (jam) {
+    let acc = 0;
+    let at = sec.length;
+    for (let i = 0; i < sec.length; i++) {
+      acc += sec[i][1];
+      if (acc >= cutBars) {
+        at = i + 1;
+        break;
+      }
+    }
+    const L = (sec.find((q) => q[2].includes('k')) || [0, 0, 'kshb'])[2];
+    sec = [...sec.slice(0, at), ['jam', jam, L.includes('h') ? L : L + 'h'], ...sec.slice(at)];
   }
   const sections = [];
   let bar = 0;
@@ -483,8 +679,78 @@ export function analyze(buffer, range) {
   return { bpm: Math.round(fb * k * 100) / 100, raw: Math.round(fb * 100) / 100, offset: (first * hop) / sr, confidence: Math.round(confidence * 100) / 100, inRange, steady: !!pair && confidence >= STEADY, parts: parts.map((x) => Math.round(x[1] * 10) / 10) };
 }
 
-const PLAY_BARS = { house: 96, techno: 96, hiphop: 48, festival: 64, dnb: 96, afro: 96, bollywood: 56, pop: 56 };
+const PLAY_BARS = { house: 96, techno: 96, hiphop: 48, festival: 64, dnb: 96, afro: 96, bollywood: 56, pop: 56, trance: 128, psytrance: 128, dubstep: 64, hardstyle: 64, lounge: 128, retro: 64, open: 48 };
 // meta.kind is 'free' (a free-licence song from the internet) or 'mine' (one of the listener's own files)
+// The key of a real song: how much of each of the twelve notes it holds over a minute from its middle (a chromagram,
+// measured with Goertzel filters on a copy at about 11 kHz), matched to the Krumhansl-Kessler key profiles.
+// Returns { root, scale: 'major' | 'minor', r } (r: how well the best key fits, 0 to 1), or null if no key stands out.
+// A minor key and its relative major hold the same notes, so the one can be taken for the other; the instruments stay
+// in key either way. It pauses after every slice of the song, so the music on air keeps playing smoothly (the sound
+// engine is fed from this same thread).
+const KK_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+const KK_MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+export async function detectKey(buffer) {
+  const sr = buffer.sampleRate;
+  const c0 = buffer.getChannelData(0);
+  const c1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : c0;
+  const dec = Math.max(1, Math.floor(sr / 11025));
+  const fs = sr / dec;
+  const len = Math.min(c0.length, Math.floor(sr * 60));
+  const from = Math.max(0, Math.floor((c0.length - len) / 2));
+  const n = Math.floor(len / dec);
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let v = 0;
+    for (let j = 0, k = from + i * dec; j < dec; j++, k++) v += c0[k] + c1[k];
+    x[i] = v / (2 * dec);
+  }
+  const frame = 8192;
+  const win = new Float32Array(frame);
+  for (let i = 0; i < frame; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (frame - 1));
+  const coef = [];
+  for (let m = 40; m < 84; m++) coef.push([m % 12, 2 * Math.cos((2 * Math.PI * 440 * Math.pow(2, (m - 69) / 12)) / fs)]);
+  const chroma = new Float64Array(12);
+  const fc = new Float64Array(12);
+  for (let f0 = 0; f0 + frame <= n; f0 += frame) {
+    fc.fill(0);
+    for (const [pc, cw] of coef) {
+      let s1 = 0;
+      let s2 = 0;
+      for (let i = 0; i < frame; i++) {
+        const s0 = x[f0 + i] * win[i] + cw * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+      }
+      fc[pc] += Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cw * s1 * s2));
+    }
+    const top = Math.max(...fc);
+    if (top > 1e-6) for (let k = 0; k < 12; k++) chroma[k] += fc[k] / top;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  const corr = (prof, root) => {
+    const mx = chroma.reduce((a, b) => a + b, 0) / 12;
+    const mp = prof.reduce((a, b) => a + b, 0) / 12;
+    let sxy = 0;
+    let sxx = 0;
+    let syy = 0;
+    for (let k = 0; k < 12; k++) {
+      const a = chroma[(k + root) % 12] - mx;
+      const b = prof[k] - mp;
+      sxy += a * b;
+      sxx += a * a;
+      syy += b * b;
+    }
+    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
+  };
+  let best = null;
+  for (let root = 0; root < 12; root++)
+    for (const [scale, prof] of [['major', KK_MAJOR], ['minor', KK_MINOR]]) {
+      const r = corr(prof, root);
+      if (!best || r > best.r) best = { root, scale, r: Math.round(r * 100) / 100 };
+    }
+  return best && best.r >= 0.5 ? best : null;
+}
+
 export function makeAudioTrack(styleId, atmosId, meta, buffer, an) {
   const mine = meta.kind === 'mine';
   const total = Math.floor(((buffer.duration - an.offset - 3) * an.bpm) / 240);
@@ -504,6 +770,8 @@ export function makeAudioTrack(styleId, atmosId, meta, buffer, an) {
     key: mine && meta.creator === 'Your file' ? '' : meta.creator,
     camelot: mine ? 'your song' : 'free song',
     loose: !an.steady, // no regular beat found: this song is cut in, not beat-matched
+    // the key found in the song (detectKey), so the live instruments and the pitched pads can play in it
+    ...(an.key ? { root: an.key.root, scale: an.key.scale, prog: [0], keyFound: true, keyName: `${NOTES[an.key.root]} ${an.key.scale}` } : {}),
     energy: 6,
     sections: [sec],
     barSec: Array(bars).fill(sec),
@@ -518,6 +786,12 @@ export class Engine {
     this.playing = false;
     this.volume = 0.85;
     this.trim = 1; // see setTrim
+    this.voices = new Map(); // the pad sounds that are sounding: one per pad (see voiceOn)
+    this.grip = {}; // pads held down by the listener (horn, trumpet)
+    this.brassLevel = 1; // the listener's level for the horn and the brass (the slider on the Brass row)
+    this.songLevel = null; // set by the app: the famous song's volume as the DJ has set it (0 to 1), or null when none plays
+    // Hybrid DJ: the live instruments (see hybridStep)
+    this.hy = { on: false, ai: true, planned: false, notes: [], lit: {}, lastBass: 0, parts: { drums: { on: false, pat: 0 }, bass: { on: false, pat: 1 }, lead: { on: false, pat: 0 }, perc: { on: false, pat: 1 } } };
   }
   on(fn) {
     this.listeners.push(fn);
@@ -531,7 +805,7 @@ export class Engine {
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
     this.master = c.createGain();
     this.master.gain.value = this.volume * this.trim;
-    const comp = c.createDynamicsCompressor();
+    const comp = (this.comp = c.createDynamicsCompressor()); // kept on the engine so tests can read its gain reduction
     comp.threshold.value = -10;
     comp.ratio.value = 6;
     comp.attack.value = 0.004;
@@ -594,6 +868,21 @@ export class Engine {
     this.fx.gain.value = 0.8;
     this.fx.connect(this.pre);
     this.decks = { A: this.mkDeck('A'), B: this.mkDeck('B') };
+    // the live instruments: straight to the master, past the decks' faders and filters; the lead also into the echo
+    this.hyBus = c.createGain();
+    this.hyBus.gain.value = 0.8;
+    this.hyBus.connect(this.pre);
+    this.hyOut = {};
+    for (const k of [...HYBRID_ORDER, 'keys']) {
+      this.hyOut[k] = c.createGain();
+      this.hyOut[k].gain.value = k === 'keys' ? HY_KEYS_LEVEL : 0;
+      this.hyOut[k].connect(this.hyBus);
+    }
+    const send = c.createGain();
+    send.gain.value = 0.3;
+    send.connect(this.delayIn);
+    this.hyOut.lead.connect(send);
+    this.hyOut.keys.connect(send);
   }
 
   mkDeck(name) {
@@ -760,6 +1049,7 @@ export class Engine {
         if (B.scratch && B.scratch.includes(g)) this.scratch(t, b.sd * 7, 8);
         this.schedule(d, g, t);
       }
+      this.hybridStep(g, t);
       this.nextTime += b.sd;
       this.g++;
     }
@@ -847,7 +1137,7 @@ export class Engine {
     d.start = start;
     d.endBar = track.bars;
     d.active = true;
-    d.M = MUSIC[track.style];
+    d.M = track.M || MUSIC[track.style];
   }
 
   applyAtmos(track, t) {
@@ -927,6 +1217,7 @@ export class Engine {
     }
     this.delay.delayTime.setTargetAtTime((60 / this.bpm) * 0.75, t, 0.05);
     for (const d of Object.values(this.decks)) if (d.active) this.schedule(d, g, t);
+    this.hybridStep(g, t);
   }
 
   beginTransition(type, t) {
@@ -1083,7 +1374,7 @@ export class Engine {
 
     if (s === 0 && inBar === 0) {
       d.section = sec.n;
-      if (bar > 0 && (sec.n === 'drop' || sec.n === 'peak' || sec.n === 'main' || sec.n === 'hook' || sec.n === 'chorus') && d === this.cur && !this.tr) this.impact(t);
+      if (bar > 0 && (sec.n === 'drop' || sec.n === 'peak' || sec.n === 'main' || sec.n === 'hook' || sec.n === 'chorus') && d === this.cur && !this.tr && !M.calm) this.impact(t);
       if (L.includes('z')) this.riser(t, sec.bars * 16 * sd);
     }
     if (L.includes('k') && v.kick.includes(s)) {
@@ -1094,7 +1385,7 @@ export class Engine {
       pg.linearRampToValueAtTime(1, t + sd * 3.2);
     }
     if (L.includes('s')) {
-      if (v.snare.includes(s)) M.clap ? this.clap(t, d.drums, M.clapVel || 0.7) : this.snare(t, d.drums, M.snareP, 0.8);
+      if (v.snare.includes(s)) M.clap ? this.clap(t, d.drums, M.clapVel || 0.7) : this.snare(t, d.drums, M.snareP, M.snareVel || 0.8);
       if (v.ghost && v.ghost.includes(s)) this.snare(t, d.drums, M.snareP, 0.2);
       // fill at the end of a section
       if (inBar === sec.bars - 1 && s >= 12 && sec.bars >= 8) this.snare(t, d.drums, M.snareP, 0.35 + (s - 12) * 0.1);
@@ -1128,6 +1419,272 @@ export class Engine {
       const ps = (bar % 2) * 16 + s;
       for (const n of T.lead) if (n.s === ps) this.lead(t, d.musicBus, 72 + deg(cd + n.rel) - (deg(cd + n.rel) > 14 ? 12 : 0), n.len * sd, M.leadType, 0.4, T.cut);
     }
+  }
+
+  // ---- Hybrid DJ: live instruments over the decks ----
+  // A drum machine, a bass synth, a lead synth and hand percussion, played on the master clock, so they stay on the beat
+  // of AI music and of real songs (whose speed is locked to that clock), and in the track's key (a real song: the key
+  // detectKey found in it; none found means no bass or lead on that song). Between famous songs they jam with the AI
+  // DJ's own beat. hy.ai: the AI decides which instruments play, every eight bars and when a section starts.
+  hybrid(on) {
+    const H = this.hy;
+    H.on = !!on;
+    H.planned = false;
+    H.notes = [];
+    for (const p of Object.values(H.parts)) p.on = false;
+    this.emit('hybrid', { state: true });
+  }
+  // The listener plays an instrument: on/off, or another pattern.
+  hybridPart(name, on, pat) {
+    const p = this.hy.parts[name];
+    if (!p) return;
+    if (on != null) p.on = !!on;
+    if (pat != null) p.pat = ((pat % 3) + 3) % 3;
+    this.emit('hybrid', { state: true });
+  }
+  // A note from the listener's keys (scale step n), played on the next sixteenth while the music runs.
+  hybridNote(n) {
+    if (!this.ctx) return;
+    const H = this.hy;
+    if ((this.playing || this.br) && H.on) return H.notes.push(n);
+    const k = this.padKey();
+    const t = this.ctx.currentTime + 0.01;
+    this.hyLeadNote(t, this.hyPitch(60 + k(n)), 0.32, 0.7, this.hyOut.keys);
+    this.hyLight('keys', t);
+  }
+  // when each instrument last played, for the lights on the console (audio-clock times, a few kept: they are
+  // scheduled a moment ahead of when they are heard)
+  hyLight(part, t) {
+    const L = (this.hy.lit[part] ||= []);
+    L.push(t);
+    if (L.length > 6) L.shift();
+  }
+  hyLit(part) {
+    const L = this.hy.lit[part];
+    if (!L || !this.ctx) return false;
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    return L.some((t) => now - t >= 0 && now - t < 0.11);
+  }
+  hyLevel(part, v, t) {
+    const L = (this.hy.lv ||= {});
+    if (L[part] === v) return;
+    L[part] = v;
+    this.hyOut[part].gain.setTargetAtTime(v, t, 0.012);
+  }
+  hyPitch(m) {
+    while (m < 64) m += 12;
+    while (m > 88) m -= 12;
+    return m;
+  }
+  // The key the instruments play in: the track's chord at this bar, as scale steps (deg) and the chord's step (cd).
+  hyKey(d, bar) {
+    const T = d && d.track;
+    const sc = T && SCALES[T.scale];
+    if (!sc || (T.audio && !T.keyFound)) return null;
+    // the AI DJ's beat between two famous songs: until the cut the old song is still heard, in a key nobody knows, so
+    // the bass and the lead wait for it to go (the drum machine and the percussion may play from the start)
+    if (T.bridge && bar < T.bridge.cut) return null;
+    const M = d.M || MUSIC[T.style] || {};
+    const prog = T.prog && T.prog.length ? T.prog : [0];
+    const cd = prog[Math.floor(bar / (M.chordBars || 1)) % prog.length];
+    return { cd, deg: (n) => T.root + sc[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7) };
+  }
+
+  hybridStep(g, t) {
+    const H = this.hy;
+    if (!H.on) return;
+    const d = this.cur;
+    const T = d && d.track;
+    if (!T || !d.active) return;
+    const ls = g - d.start;
+    if (ls < 0) return;
+    const s = ls % 16;
+    const bar = Math.floor(ls / 16);
+    const sec = T.barSec[Math.min(bar, T.bars - 1)];
+    if (!sec) return;
+    if (s === 0 && H.ai && (!H.planned || bar === sec.start || (bar - sec.start) % 8 === 0)) this.hyArrange(d, sec, bar);
+    const sd = 60 / this.bpm / 4;
+    const tt = t + (s % 2 === 1 && T.v && T.v.swing ? T.v.swing * sd : 0);
+    const key = this.hyKey(d, bar);
+    const P = H.parts;
+    while (H.notes.length) {
+      const n = H.notes.shift();
+      const k = key ? key.deg : this.padKey();
+      this.hyLeadNote(tt, this.hyPitch(60 + k(n)), sd * 2.5, 0.7, this.hyOut.keys);
+      this.hyLight('keys', tt);
+    }
+    for (const k of HYBRID_ORDER) if (P[k].on) this.hyLevel(k, k === 'perc' ? HY_LEVEL.perc[this.hyFlavour(T)][P.perc.pat] : HY_LEVEL[k][P[k].pat], tt);
+    if (P.drums.on && this.hyDrums(P.drums.pat, s, tt, T)) this.hyLight('drums', tt);
+    if (P.perc.on && this.hyPerc(P.perc.pat, s, tt, T)) this.hyLight('perc', tt);
+    if (!key) return; // no key known: rhythm only
+    if (P.bass.on && this.hyBassStep(P.bass.pat, s, tt, sd, key)) this.hyLight('bass', tt);
+    if (P.lead.on && this.hyLeadStep(P.lead.pat, s, tt, sd, key)) this.hyLight('lead', tt);
+  }
+
+  // The AI's arrangement: which instruments play in this part of the track. A real song has no sections, so its
+  // instruments change every eight bars; a calm DJ type (lounge) only gets soft percussion and the arpeggio.
+  hyArrange(d, sec, bar) {
+    const H = this.hy;
+    const T = d.track;
+    const keyed = !!this.hyKey(d, bar);
+    const calm = d.M && d.M.calm;
+    const ALL = {
+      intro: [['perc'], ['drums']],
+      groove: [['perc', 'drums'], ['perc', 'bass']],
+      verse: [['perc'], ['drums', 'perc']],
+      build: [['lead', 'perc'], ['drums', 'lead']],
+      pre: [['lead'], ['drums', 'lead']],
+      drop: [['drums', 'bass', 'lead'], ['bass', 'lead', 'perc'], ['drums', 'bass']],
+      chorus: [['lead', 'perc'], ['drums', 'lead']],
+      break: [['lead'], ['lead', 'perc']],
+      outro: [['drums'], ['perc']],
+      tops: [['drums'], ['perc']],
+      wait: [[]],
+      jam: [['drums', 'bass', 'lead', 'perc']],
+      song: [['perc'], ['drums', 'perc'], ['drums', 'bass'], ['bass', 'lead'], ['lead', 'perc'], ['drums', 'bass', 'lead']],
+    };
+    ALL.peak = ALL.main = ALL.drop;
+    ALL.hook = ALL.chorus;
+    let pool = calm ? [['perc'], ['lead'], ['perc', 'lead']] : ALL[sec.n] || [['drums'], ['perc']];
+    if (!keyed) pool = pool.map((a) => a.filter((x) => x !== 'bass' && x !== 'lead')).filter((a) => a.length || sec.n === 'wait');
+    if (!pool.length) pool = [['perc']];
+    const now = Object.keys(H.parts).filter((k) => H.parts[k].on).sort().join(',');
+    const choices = pool.filter((a) => a.slice().sort().join(',') !== now);
+    const list = choices.length && (sec.n === 'song' || bar === sec.start || Math.random() < 0.5) ? choices : pool;
+    const want = list[Math.floor(Math.random() * list.length)] || [];
+    const was = { ...Object.fromEntries(Object.entries(H.parts).map(([k, p]) => [k, p.on])) };
+    for (const [k, p] of Object.entries(H.parts)) {
+      const on = want.includes(k);
+      if (on && !p.on) {
+        // a pattern that suits the moment
+        const r = Math.random();
+        if (k === 'drums') p.pat = !sec.L.includes('k') && sec.n !== 'wait' ? 2 : r < 0.6 ? 0 : 1;
+        if (k === 'bass') p.pat = r < 0.5 ? 1 : r < 0.8 ? 0 : 2;
+        if (k === 'lead') p.pat = sec.n === 'break' || sec.n === 'build' ? (r < 0.6 ? 0 : 1) : r < 0.5 ? 2 : r < 0.8 ? 1 : 0;
+        if (k === 'perc') p.pat = sec.n === 'intro' ? 0 : r < 0.5 ? 1 : 2;
+        if (calm) p.pat = 0;
+      }
+      p.on = on;
+    }
+    H.planned = true;
+    const ins = want.filter((k) => !was[k]);
+    const outs = Object.keys(was).filter((k) => was[k] && !want.includes(k));
+    if (ins.length || outs.length) {
+      const name = (k) => `${HYBRID[k].name.toLowerCase()} (${HYBRID[k].pats[H.parts[k].pat].toLowerCase()})`;
+      const text = ins.length ? `Live instruments in: ${ins.map(name).join(', ')}${outs.length ? `; out: ${outs.map((k) => HYBRID[k].name.toLowerCase()).join(', ')}` : ''}.` : `Live instruments out: ${outs.map((k) => HYBRID[k].name.toLowerCase()).join(', ')}.`;
+      this.emit('hybrid', { state: true, text });
+    }
+  }
+
+  // Drum machine: 0 claps and open hats, 1 ride and rimshots, 2 a full kit (for parts of a track that have no kick).
+  hyDrums(pat, s, t, T) {
+    const out = this.hyOut.drums;
+    let hit = false;
+    if (pat === 0) {
+      if (s === 4 || s === 12) hit = !!this.clap(t, out, 0.5) || true;
+      if (s % 4 === 2) this.hat(t, out, 0.22, 0.13);
+      else if (s % 2 === 1) this.hat(t, out, 0.07, 0.03);
+    } else if (pat === 1) {
+      if (s % 4 === 0 || s === 14) {
+        this.ride(t, out, s % 4 === 0 ? 0.2 : 0.13);
+        hit = s % 4 === 0;
+      }
+      if (s === 3 || s === 6 || s === 11 || s === 14) this.rim(t, out, 0.5);
+    } else {
+      const fast = this.bpm >= 160;
+      const slow = this.bpm < 108;
+      const half = T.style === 'dubstep';
+      const kicks = half ? [0] : fast ? [0, 10] : slow ? [0, 7, 10] : [0, 4, 8, 12];
+      const snares = half ? [8] : [4, 12];
+      if (kicks.includes(s)) {
+        this.kick(t, out, { f0: 165, f1: 48, sweep: 0.06, dec: 0.3, gain: 1 }, 0.8);
+        hit = true;
+      }
+      if (snares.includes(s)) this.clap(t, out, 0.55);
+      if (s % 2 === 0) this.hat(t, out, s % 4 === 2 ? 0.18 : 0.08, s % 4 === 2 ? 0.1 : 0.03);
+    }
+    return hit;
+  }
+  ride(t, dest, vel) {
+    this.noise(t, dest, { dur: 0.3, type: 'highpass', f: 6500, vel: vel * 0.8 });
+    for (const f of [3150, 4720]) this.osc(t, dest, 'square', f, 0.22, vel * 0.07, { a: 0.001, rel: 0.2 });
+  }
+  // Percussion that suits the DJ type: dhol for Bollywood, hand drums for house, Afro, lounge and the like,
+  // tambourine and metal hits for the electronic types. 0 light, 1 groove, 2 full.
+  hyFlavour(T) {
+    const v = (T.v && T.v.name) || '';
+    if (T.style === 'bollywood' || /bollywood|bhangra|desi/.test(v)) return 'dhol';
+    return ['afro', 'open', 'lounge', 'house', 'pop', 'retro', 'hiphop'].includes(T.style) ? 'hand' : 'metal';
+  }
+  hyPerc(pat, s, t, T) {
+    const out = this.hyOut.perc;
+    const fl = this.hyFlavour(T);
+    if (fl === 'dhol') {
+      // dhol: the low dagga and the high tilli, in the bhangra chaal
+      const low = pat === 0 ? [0, 8] : [0, 6, 8, 14];
+      const high = pat === 0 ? [4, 12] : pat === 1 ? [3, 4, 11, 12] : [2, 3, 4, 7, 10, 11, 12, 15];
+      if (low.includes(s)) this.tom(t, out, 92, 0.62, 0.18);
+      if (high.includes(s)) this.tom(t, out, 430, 0.42, 0.07);
+      return low.includes(s);
+    }
+    if (fl === 'hand') {
+      if (s % 2 === 0 || pat > 0) this.shaker(t, out, s % 4 === 2 ? 0.18 : 0.09);
+      let hit = false;
+      // congas: two in the light pattern, four in the groove, and bongos on top in the full one
+      for (const [x, f] of pat === 0 ? [[3, 330], [10, 220]] : [[3, 330], [7, 250], [10, 220], [14, 330]])
+        if (s === x) {
+          this.tom(t, out, f, pat === 0 ? 0.32 : 0.42);
+          hit = true;
+        }
+      if (pat === 2) for (const [x, f] of [[5, 520], [6, 440], [13, 520], [15, 600]]) if (s === x) this.tom(t, out, f, 0.3, 0.08);
+      return hit;
+    }
+    if (s % 2 === 0 || pat > 0) this.shaker(t, out, s % 4 === 2 ? 0.2 : 0.08);
+    if ((pat === 0 && s === 10) || (pat >= 1 && (s === 3 || s === 11))) this.perc(t, out, pat === 0 ? 0.2 : 0.25);
+    if (pat === 2 && (s === 6 || s === 9 || s === 14)) this.tom(t, out, 700, 0.26, 0.05);
+    return s % 4 === 2;
+  }
+  // Bass synth: an acid line (a saw through a resonant filter that snaps open on each note). 0 off-beat pulse,
+  // 1 acid line with accents and slides, 2 rolling sixteenths.
+  hyBassStep(pat, s, t, sd, key) {
+    const note = (n, up = 0) => {
+      let m = 36 + key.deg(key.cd + n) + up;
+      while (m > 52) m -= 12;
+      while (m < 34) m += 12;
+      return m;
+    };
+    let hit = null;
+    if (pat === 0 && s % 4 === 2) hit = { m: note(0), len: 1.5 };
+    if (pat === 1) {
+      const A = HY_ACID.find((x) => x.s === s);
+      if (A) hit = { m: note(A.n), len: A.sl ? 2 : 1.2, a: A.a, sl: A.sl };
+    }
+    if (pat === 2 && s % 4 !== 1) hit = { m: note(s >= 12 ? 4 : 0), len: 0.9, a: s % 4 === 0 };
+    if (!hit) return false;
+    const from = hit.sl && this.hy.lastBass ? this.hy.lastBass : 0;
+    this.hyBass(t, hit.m, hit.len * sd, 0.55, hit.a, from);
+    this.hy.lastBass = hit.m;
+    return true;
+  }
+  hyBass(t, midi, dur, vel, accent, fromMidi) {
+    const fl = this.filt(t, this.hyOut.bass, 240, accent ? 12 : 7, accent ? 3200 : 1600, accent ? 0.16 : 0.1);
+    this.osc(t, fl, 'sawtooth', mtof(midi), dur, vel * (accent ? 1.25 : 1), fromMidi ? { a: 0.003, rel: 0.03, f0: mtof(fromMidi), sweep: Math.min(0.06, dur * 0.5) } : { a: 0.003, rel: 0.03 });
+  }
+  // Lead synth: 0 an arpeggio of the chord in eighths, 1 in sixteenths, 2 chord stabs on the off-beats. With an echo.
+  hyLeadStep(pat, s, t, sd, key) {
+    const m = (n) => this.hyPitch(60 + key.deg(key.cd + n));
+    if (pat === 0 && s % 2 === 0) this.hyLeadNote(t, m([0, 2, 4, 7][(s / 2) % 4]), sd * 1.6, 0.5);
+    else if (pat === 1) this.hyLeadNote(t, m([0, 2, 4, 7, 9, 7, 4, 2][s % 8]), sd * 0.9, 0.38);
+    else if (pat === 2 && s % 4 === 2) for (const n of [0, 2, 4]) this.hyLeadNote(t, m(n), sd * 1.1, 0.3);
+    else return false;
+    return true;
+  }
+  hyLeadNote(t, midi, dur, vel, dest = this.hyOut.lead) {
+    const f = mtof(midi);
+    const fl = this.filt(t, dest, 2300, 2.5, 5600, 0.07);
+    this.osc(t, fl, 'square', f, dur, vel * 0.42, { a: 0.002, rel: 0.05 });
+    this.osc(t, fl, 'sawtooth', f, dur, vel * 0.3, { a: 0.002, rel: 0.05, detune: 9 });
+    this.osc(t, fl, 'sawtooth', f, dur, vel * 0.3, { a: 0.002, rel: 0.05, detune: -9 });
   }
 
   // ---- synth voices ----
@@ -1186,6 +1743,25 @@ export class Engine {
     return f;
   }
   kick(t, dest, p, vel) {
+    if (p.drive) {
+      // a hardstyle kick: the drum pushed into a clipper, so its tail turns into a distorted tone
+      this.kickDrive = this.kickDrive || new Map();
+      let ws = this.kickDrive.get(dest);
+      if (!ws) {
+        ws = this.shaper(p.drive);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 4200;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.5;
+        ws.connect(lp).connect(g).connect(dest);
+        this.kickDrive.set(dest, ws);
+      }
+      this.osc(t, ws, 'sine', p.f1, p.dec, vel * p.gain * 2.2, { a: 0.001, rel: 0.04, f0: p.f0, sweep: p.sweep });
+      this.osc(t, dest, 'triangle', 200, 0.03, vel * 0.4, { a: 0.001, rel: 0.03, f0: 900, sweep: 0.03 }); // the knock at the front
+      this.noise(t, dest, { dur: 0.012, f: 2500, vel: vel * 0.25 });
+      return;
+    }
     this.osc(t, dest, 'sine', p.f1, p.dec, vel * p.gain, { a: 0.001, rel: 0.03, f0: p.f0, sweep: p.sweep });
     this.noise(t, dest, { dur: 0.012, f: 2500, vel: vel * 0.25 });
   }
@@ -1244,31 +1820,123 @@ export class Engine {
   mark(name, t, dur) {
     this.emit('fx', { name, in: Math.max(0, t - this.ctx.currentTime), dur });
   }
-  // The sampler pads: one-shot sounds the listener can fire at any time, whatever is playing.
+  // When a pad pressed now sounds. With no beat running (nothing on, or a famous song, whose beat the app cannot know):
+  // at once. With a beat running: on the next beat, the way a sampler set to quantize waits (the pad flashes until
+  // then), except that a press just after a beat plays at once, since a player pressing on the beat is always a little
+  // late. (Before, every press waited for the scheduler's next free sixteenth: a tenth to a quarter of a second late,
+  // and rarely on the beat.)
+  // When a pad sounds. With no beat running: at once. With a beat: on the next beat, unless a beat has only just gone
+  // by (70 ms or less), when it sounds at once. All in the engine's own time: the pad and the music reach the speakers
+  // with the same delay, so a pad scheduled on a beat is heard on that beat, on any speakers (Bluetooth ones lag about
+  // a quarter of a second; measuring from what is already heard would put a late tap that far off the beat).
+  padTime() {
+    const c = this.ctx;
+    const now = c.currentTime;
+    if (!(this.playing || this.br)) return now + 0.004;
+    const sd = 60 / this.bpm / 4;
+    const sNow = this.g - (this.nextTime - now) / sd; // now, in steps of the beat grid
+    const last = Math.floor(sNow / 4) * 4; // a beat is every fourth step
+    const tLast = this.nextTime - (this.g - last) * sd;
+    if (last >= 0 && now - tLast <= 0.07) return now + 0.004;
+    const tNext = tLast + 4 * sd;
+    return tNext < now + 0.012 ? now + 0.004 : tNext;
+  }
+  // The sampler pads: sounds the listener can fire at any time, whatever is playing. Called the moment a pad is pressed
+  // down. Returns how long until it sounds, in seconds (the screen flashes the pad until then), or null.
   async pad(name, styleId) {
-    if (!(await this.wake())) return;
+    const hold = HOLD.has(name);
+    const grip = hold ? (this.grip[name] = { up: false, release: null, at: performance.now(), upAt: 0, zero: 0 }) : null;
+    if (!(await this.wake())) return null;
+    const c = this.ctx;
+    const t = this.padTime();
     const live = this.playing || this.br;
     const range = (STYLES[styleId] || STYLES.house).bpm;
     const sd = 60 / (live ? this.bpm : (range[0] + range[1]) / 2) / 4;
-    const t = live ? Math.max(this.nextTime, this.ctx.currentTime + 0.02) : this.ctx.currentTime + 0.03; // on the beat grid when a beat is running
-    this.shot(name, styleId, t, sd);
+    if (hold) {
+      if (this.grip[name] !== grip) return null; // a newer press of the same pad took over while the engine woke up
+      // The press in the engine's own time. The first sound of a session waits while the speakers start up (the
+      // engine's clock stood still for about 0.7 s in tests), so how long the pad is held is measured on the page's
+      // clock and laid onto the engine's from here: a long hold is still a long blast, only later.
+      grip.zero = c.currentTime - (performance.now() - grip.at) / 1000;
+      const h = this.holdStart(name, t);
+      grip.release = h.release;
+      if (grip.up) h.release(grip.zero + (grip.upAt - grip.at) / 1000); // let go before the sound was ready
+    } else this.shot(name, styleId, t, sd);
+    return t - c.currentTime;
+  }
+  // The listener let go of a pad: a held sound (horn, trumpet) ends.
+  padUp(name) {
+    const g = this.grip[name];
+    if (!g || g.up) return;
+    g.up = true;
+    g.upAt = performance.now();
+    if (g.release) g.release(g.zero + (g.upAt - g.at) / 1000);
+  }
+  // Shift and a pad: its sound stops at once, echo and all (as Shift does on DJ samplers).
+  padStop(name) {
+    this.padUp(name);
+    const v = this.voices.get(name);
+    if (!v || !this.ctx) return false;
+    this.voices.delete(name);
+    this.fadeVoice(v, this.ctx.currentTime, 0.012);
+    this.emit('fxcut', { name, in: 0 });
+    return true;
+  }
+  // ---- one sound per pad ----
+  // A second press of a pad restarts its sound (the old one fades out within a few milliseconds), and a sound cuts off
+  // the others of its group (CHOKE in horns.js: one horn, one hit and one riser at a time; a hit cuts off a riser).
+  // ch: { out: the sound's own volume, sends: echo sends that go round it }. t0, t1: when it starts and ends.
+  voiceOn(name, ch, t0, t1) {
+    this.choke(name, t0);
+    this.voices.set(name, { ch, t0, t1 });
+  }
+  choke(name, t) {
+    const group = CHOKE[name];
+    const cuts = group ? [group, ...(CHOKE_CUTS[group] || [])] : [];
+    const names = [name, ...Object.keys(CHOKE).filter((n) => n !== name && cuts.includes(CHOKE[n]))];
+    for (const n of names) {
+      const v = this.voices.get(n);
+      if (!v) continue;
+      this.voices.delete(n);
+      this.fadeVoice(v, Math.max(t, this.ctx.currentTime), 0.004);
+      this.emit('fxcut', { name: n, in: Math.max(0, t - this.ctx.currentTime) });
+    }
+  }
+  fadeVoice(v, t, tau) {
+    for (const p of [v.ch.out.gain, ...(v.ch.sends || []).map((s) => s.gain)]) {
+      p.cancelScheduledValues(t);
+      p.setTargetAtTime(0, t, tau);
+    }
   }
   // One pad sound at a time of the caller's choosing (the AI DJ's own use of the pads, see moves.js).
   // sd: the length of a step. bus: a volume of its own for the sound (see `bus`); left out, it goes straight to the effects.
   shot(name, styleId, t, sd, bus = null) {
-    const was = this.sink;
-    this.sink = bus;
+    const was = [this.sink, this.sends];
+    let ch = null;
+    if (!OWN_VOICE.has(name)) {
+      // the sound gets a volume of its own, so that a second press or another sound of its group can cut it off
+      ch = { out: this.ctx.createGain(), sends: [] };
+      ch.out.connect(bus || this.fx);
+      this.voiceOn(name, ch, t, t + 30);
+    }
+    this.sink = ch ? ch.out : bus; // the horn and the brass make their own (see horns.js)
+    this.sends = ch ? ch.sends : null;
     try {
       this.shotNow(name, styleId, t, sd);
     } finally {
-      this.sink = was;
+      [this.sink, this.sends] = was;
     }
   }
   shotNow(name, styleId, t, sd) {
     // each is turned up so that it is heard over whatever is playing (measured against the level of a full beat)
     const G = PAD_GAIN;
     const M = MUSIC[styleId] || MUSIC.house;
-    if (name === 'horn') this.horn(t, G.horn);
+    const beat = this.playing || this.br ? sd * 4 : 0; // a beat's length when the sound lands on a beat grid
+    if (name === 'horn') this.hornCall(t, 'single', { beat });
+    else if (name === 'trumpet') this.trumpetStab(t);
+    else if (name === 'fanfare') this.fanfare(t, beat);
+    else if (name === 'baraat') this.baraat(t, beat);
+    else if (name === 'tutari') this.tutari(t);
     else if (name === 'scratch') this.scratch(t, sd * 8, G.scratch);
     else if (name === 'riser') this.riser(t, sd * 32, this.up(G.riser));
     else if (name === 'fill') this.fill(t, sd, 16, M.fill || 'snare', this.up(G.fill));
@@ -1392,6 +2060,7 @@ export class Engine {
       const send = this.ctx.createGain();
       send.gain.value = echo;
       g.connect(send).connect(this.echo(sd));
+      if (this.sends) this.sends.push(send);
     }
     return g;
   }
@@ -1399,7 +2068,7 @@ export class Engine {
   // Returns a function from a step of the scale to semitones above C.
   padKey() {
     const T = this.br ? this.br.track : this.playing && this.cur ? this.cur.track : null;
-    const ok = T && !T.audio && SCALES[T.scale];
+    const ok = T && (!T.audio || T.keyFound) && SCALES[T.scale];
     const root = ok ? T.root : 5;
     const sc = ok ? SCALES[T.scale] : SCALES.minor;
     return (n) => root + sc[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7);
@@ -1727,6 +2396,58 @@ export class Engine {
       const fl = this.filt(t, dest, 900, 1.2, 2600, 0.06);
       this.osc(t, fl, 'triangle', f * 2, Math.min(dur, 0.22), vel * 0.5, { a: 0.002, rel: 0.08, f0: f * 3.2, sweep: 0.05 });
       this.osc(t, dest, 'sine', f, dur * 1.1, vel * 0.95, { a: 0.002, rel: 0.12, f0: f * 1.6, sweep: 0.06 });
+    } else if (type === 'psy') {
+      // psytrance: a short, tight, filtered saw between the kicks, with a sine under it
+      const fl = this.filt(t, dest, cut * 0.45, 5, cut * 2.4, Math.min(0.07, dur * 0.7));
+      this.osc(t, fl, 'sawtooth', f * 2, dur * 0.75, vel * 0.45, { a: 0.002, rel: 0.025 });
+      this.osc(t, dest, 'sine', f, dur * 0.75, vel * 0.55, { a: 0.002, rel: 0.025 });
+    } else if (type === 'wobble') {
+      // dubstep wobble: a low-pass filter opened and closed by a slow oscillator, in eighths or sixteenths of the beat
+      const c = this.ctx;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 6;
+      lp.frequency.value = 700;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = (this.bpm / 60) * (dur > (60 / this.bpm) * 1.5 ? 2 : 4);
+      const depth = c.createGain();
+      depth.gain.value = 600;
+      lfo.connect(depth).connect(lp.frequency);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.1);
+      const out = c.createGain();
+      out.gain.value = 0.55;
+      lp.connect(this.shaper(4)).connect(out).connect(dest);
+      this.osc(t, lp, 'sawtooth', f * 2, dur, vel * 0.4, { detune: -10, rel: 0.04 });
+      this.osc(t, lp, 'sawtooth', f * 2, dur, vel * 0.4, { detune: 10, rel: 0.04 });
+      this.osc(t, dest, 'sine', f, dur, vel * 0.7, { rel: 0.04 });
+    } else if (type === 'growl') {
+      // a growling bass: saw and square pushed into the clipper, through a band-pass that moves like a vowel
+      const c = this.ctx;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 4;
+      bp.frequency.setValueAtTime(300, t);
+      bp.frequency.exponentialRampToValueAtTime(1800, t + dur * 0.5);
+      bp.frequency.exponentialRampToValueAtTime(400, t + dur);
+      const out = c.createGain();
+      out.gain.value = 0.8;
+      bp.connect(this.shaper(6)).connect(out).connect(dest);
+      this.osc(t, bp, 'sawtooth', f * 2, dur, vel * 0.5, { detune: -14, rel: 0.03 });
+      this.osc(t, bp, 'square', f * 2, dur, vel * 0.4, { detune: 14, rel: 0.03 });
+      this.osc(t, dest, 'sine', f, dur, vel * 0.7, { rel: 0.03 });
+    } else if (type === 'hard') {
+      // hardstyle reverse bass: a distorted note on the off-beat after the kick
+      const c = this.ctx;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      const out = c.createGain();
+      out.gain.value = 0.5;
+      const ws = this.shaper(7);
+      ws.connect(lp).connect(out).connect(dest);
+      this.osc(t, ws, 'sine', f, dur * 0.9, vel * 1.6, { a: 0.003, rel: 0.03, f0: f * 1.5, sweep: 0.03 });
+      this.osc(t, dest, 'sine', f, dur * 0.9, vel * 0.4, { a: 0.003, rel: 0.03 });
     } else if (type === 'saw') {
       const fl = this.filt(t, dest, cut * 0.5, 1.5, cut * 1.5, 0.12);
       this.osc(t, fl, 'sawtooth', f, dur, vel * 0.5);
@@ -1749,6 +2470,18 @@ export class Engine {
     } else if (type === 'stab') {
       const fl = this.filt(t, dest, cut * 0.6, 4, cut * 3, 0.12);
       midis.forEach((m) => this.osc(t, fl, 'sawtooth', mtof(m), 0.12, v * 1.1, { rel: 0.12 }));
+    } else if (type === 'rhodes') {
+      // electric piano: a soft sine with a bell-like overtone that dies away quickly
+      midis.forEach((m) => {
+        const f = mtof(m);
+        this.osc(t, dest, 'sine', f, Math.max(dur, 0.25), v * 1.6, { a: 0.005, rel: 0.35 });
+        this.osc(t, dest, 'sine', f * 2, 0.18, v * 0.35, { a: 0.002, rel: 0.2 });
+        this.osc(t, dest, 'sine', f * 3, 0.06, v * 0.12, { a: 0.001, rel: 0.08 });
+      });
+    } else if (type === 'strings') {
+      // a string section: detuned saws with a soft attack, through a gentle low-pass
+      const fl = this.filt(t, dest, cut * 1.1, 0.6);
+      midis.forEach((m) => [-12, 0, 12].forEach((dt) => this.osc(t, fl, 'sawtooth', mtof(m), Math.max(dur, 0.2), v * 0.4, { detune: dt, a: Math.min(0.08, dur * 0.3), rel: 0.25 })));
     } else if (type === 'supersaw') {
       const fl = this.filt(t, dest, cut * 2.2, 0.8);
       midis.forEach((m) => [-16, 0, 16].forEach((dt) => this.osc(t, fl, 'sawtooth', mtof(m), dur * 0.9, v * 0.55, { detune: dt, a: 0.006, rel: 0.09 })));
@@ -1774,6 +2507,18 @@ export class Engine {
       this.osc(t, dest, 'sine', f, 0.22, vel * 0.55, { a: 0.002, rel: 0.3 });
       this.osc(t, dest, 'triangle', f * 2, 0.1, vel * 0.1, { a: 0.002, rel: 0.12 });
       this.osc(t, dest, 'sine', f * 4, 0.03, vel * 0.16, { a: 0.001, rel: 0.05 });
+    } else if (type === 'screech') {
+      // hardstyle screech: a bright, distorted saw that bends up into the note
+      const c = this.ctx;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2200;
+      bp.Q.value = 1.4;
+      const g = c.createGain();
+      g.gain.value = 0.35;
+      bp.connect(this.shaper(5)).connect(g).connect(dest);
+      this.osc(t, bp, 'sawtooth', f, dur, vel * 0.6, { a: 0.004, rel: 0.06, f0: f * 0.94, sweep: 0.05 });
+      this.osc(t, bp, 'sawtooth', f, dur, vel * 0.5, { a: 0.004, rel: 0.06, detune: 20 });
     } else if (type === 'tumbi') {
       // tumbi: a thin, bright plucked string
       const hp = this.ctx.createBiquadFilter();
@@ -1801,20 +2546,6 @@ export class Engine {
     const dest = this.up(gain);
     this.noise(t, dest, { dur: 1.6, type: 'lowpass', f: 9000, f2: 300, vel: 0.5 });
     this.osc(t, dest, 'sine', 35, 0.7, 0.8, { a: 0.002, rel: 0.3, f0: 120, sweep: 0.3 });
-  }
-  // Air horn: three blasts of a bright chord, short, short, long.
-  horn(t, gain = 1) {
-    this.mark('horn', t, 1.35);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 2600;
-    lp.Q.value = 1.2;
-    lp.connect(this.up(gain));
-    for (const [at, len] of [[0, 0.15], [0.23, 0.15], [0.46, 0.8]]) {
-      for (const f of [349.2, 440, 523.3]) {
-        for (const detune of [-9, 9]) this.osc(t + at, lp, 'sawtooth', f, len, 0.13, { a: 0.012, rel: 0.09, detune, f0: f * 0.92, sweep: 0.05 });
-      }
-    }
   }
   // Rewind: the sound of a record spun backwards, speeding up and then dragging to a stop.
   rewind(t, gain = 1) {
@@ -1915,5 +2646,8 @@ export class Engine {
     if (this.rec) this.rec.stop();
   }
 }
+
+// the air horn, the trumpet and the other brass (horns.js)
+Object.assign(Engine.prototype, HornMethods);
 
 export { MUSIC, TRANS, HARD, BRIDGE };
