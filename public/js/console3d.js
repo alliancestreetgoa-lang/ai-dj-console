@@ -2,15 +2,17 @@
 // Two players and a four-channel mixer laid out like the club standard (player 329 x 453 mm, jog wheel 206 mm,
 // eight cue pads under the screen; mixer about 407 x 458 mm), a sampler for the pads and the DJ moves, and a
 // synth with a mini keyboard for the Hybrid DJ instruments. No brand names or logos.
-// Behind the booth: an LED wall (YouTube's player sits on it as a flat page element, never covered), moving-head
-// "intelligent" lights, lasers, and the DJ type in animated 3D letters.
+// The bodies, the booth (desk) and the parts (knobs, pads, buttons, fader caps, keys, jog wheels) are modelled in
+// Blender (tools/blender/build_console.py -> public/models/console-v001.glb); if the model cannot load, the same
+// console is drawn from simple shapes. No stage: a studio backdrop, soft studio lights and the DJ type in animated
+// 3D letters on the front of the booth. YouTube's player sits above the console as a flat page element.
 // Nothing here makes sound or decides anything: every control calls the same code as the classic console, and
 // everything shown is read from the classic console and the sound engine (they keep running, hidden).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -37,20 +39,34 @@ export async function create(o) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020207);
-  scene.fog = new THREE.FogExp2(0x040309, 0.085);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.14;
+  // a studio for reflections: a dark room with a big softbox overhead, two strip lights and a warm panel behind
+  {
+    const s = new THREE.Scene();
+    s.add(new THREE.Mesh(new THREE.BoxGeometry(12, 7, 12), new THREE.MeshBasicMaterial({ color: 0x030304, side: THREE.BackSide })));
+    const panel = (w, h, x, y, z, c, i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide }));
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      s.add(m);
+    };
+    panel(4.5, 1.8, 0, 3.2, 1.6, 0xffffff, 5);
+    panel(0.7, 3.2, -5, 1.2, 0.4, 0xffffff, 2.4);
+    panel(0.7, 3.2, 5, 1.2, 0.4, 0xffffff, 2.4);
+    panel(3.5, 1.2, 0, 1.6, -5, 0xffd9b0, 1.2);
+    scene.environment = pmrem.fromScene(s, 0.02).texture;
+  }
+  scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 60);
   const HOME = { yaw: 0, pitch: 0 };
   const view = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
-  const TARGET = new THREE.Vector3(0, 0.3, -0.62);
-  const DIST = 2.55;
-  const BASE_PITCH = 0.385; // radians down
+  const TARGET = new THREE.Vector3(0, 0.1, 0.02);
+  const DIST = 1.85;
+  const BASE_PITCH = 0.62; // radians down
 
   // quality: pixel ratio, bloom and shadows step down if the computer cannot keep up
   const small = Math.min(innerWidth, innerHeight) < 700;
@@ -62,6 +78,26 @@ export async function create(o) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.28, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+
+  // ---------- the Blender model: bodies, booth and parts by name ----------
+  let P = null;
+  try {
+    const gl = await new GLTFLoader().loadAsync(new URL('../models/console-v001.glb', import.meta.url).href);
+    P = {};
+    gl.scene.traverse((o) => { if (o.name) P[o.name] = o; });
+    for (const o of Object.values(P)) if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+  } catch (err) {
+    console.warn('3D model did not load, drawing the simple console', err);
+  }
+  const part = (n) => (P && P[n] && P[n].isMesh ? P[n] : null);
+  const geoCache = {};
+  // a part's geometry scaled in x and z (cached), so lights and rings added to the mesh keep their own size
+  const scaledGeo = (n, sx, sz) => {
+    const k = `${n}|${sx.toFixed(4)}|${sz.toFixed(4)}`;
+    if (!geoCache[k]) geoCache[k] = part(n).geometry.clone().scale(sx, 1, sz);
+    return geoCache[k];
+  };
+  const bodyBevel = P ? 0 : BEVEL; // the modelled bodies' top runs exactly from hF to hB
 
   // ---------- materials ----------
   const mats = {
@@ -157,7 +193,12 @@ export async function create(o) {
 
   // ---------- building blocks ----------
   // a unit's body: a wedge, lower at the front (towards the DJ) like the real players and mixers
-  function unitBody(w, d, hF, hB) {
+  function unitBody(w, d, hF, hB, name) {
+    if (part('Body_' + name)) {
+      const b = P['Body_' + name].clone(true);
+      b.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      return b;
+    }
     const r = 0.012;
     const s = new THREE.Shape();
     // shape in (depth s = -z, height y); front is +z, so s = -d/2 is the front
@@ -184,7 +225,7 @@ export async function create(o) {
   function topOf(unit, d, hF, hB) {
     const g = new THREE.Group();
     // the body's rounded bevel adds BEVEL above the drawn outline: the face plate sits on that surface, not inside it
-    g.position.set(0, (hF + hB) / 2 + BEVEL / Math.cos(Math.atan2(hB - hF, d)), 0);
+    g.position.set(0, (hF + hB) / 2 + bodyBevel / Math.cos(Math.atan2(hB - hF, d)), 0);
     g.rotation.x = Math.atan2(hB - hF, d);
     unit.add(g);
     return g;
@@ -218,7 +259,7 @@ export async function create(o) {
     const t = tex(c);
     const br = brushTex(w, d);
     const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w - 0.004, d - 0.004),
+      new THREE.PlaneGeometry(w - (P ? 0.01 : 0.004), d - (P ? 0.01 : 0.004)),
       new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.55, roughness: 0.62, roughnessMap: br, bumpMap: br, bumpScale: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.35 })
     );
     m.rotation.x = -Math.PI / 2;
@@ -226,8 +267,8 @@ export async function create(o) {
     m.receiveShadow = true;
     top.add(m);
     // brushed aluminium trim along the four edges of the face plate
-    const tw = 0.0035, th = 0.0018;
-    for (const [px, pz, sx, sz] of [[0, -d / 2 + tw / 2, w, tw], [0, d / 2 - tw / 2, w, tw], [-w / 2 + tw / 2, 0, tw, d], [w / 2 - tw / 2, 0, tw, d]]) {
+    const tw = 0.0035, th = 0.0018, ins = P ? 0.003 : 0;
+    for (const [px, pz, sx, sz] of [[0, -d / 2 + tw / 2 + ins, w - 2 * ins, tw], [0, d / 2 - tw / 2 - ins, w - 2 * ins, tw], [-w / 2 + tw / 2 + ins, 0, tw, d - 2 * ins], [w / 2 - tw / 2 - ins, 0, tw, d - 2 * ins]]) {
       const e = new THREE.Mesh(new RoundedBoxGeometry(sx, th, sz, 1, 0.0008), trimMat);
       e.position.set(px, th / 2, pz);
       top.add(e);
@@ -278,14 +319,15 @@ export async function create(o) {
     }
     const t = tex(c);
     const mat = new THREE.MeshPhysicalMaterial({ color: 0x5a5a5a, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2, roughness: 0.62, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: 0.4, sheenRoughness: 0.6 });
-    const m = new THREE.Mesh(printedTop(new RoundedBoxGeometry(w, 0.011, d, 4, 0.0042), 0.5, 0.06), mat);
+    const m = part('Pad') ? new THREE.Mesh(scaledGeo('Pad', w / 0.047, d / 0.047), mat) : new THREE.Mesh(printedTop(new RoundedBoxGeometry(w, 0.011, d, 4, 0.0042), 0.5, 0.06), mat);
     const well = new THREE.Mesh(new RoundedBoxGeometry(w + 0.005, 0.0016, d + 0.005, 2, 0.0025), mats.slot);
     well.position.set(px, 0.0008, pz);
     top.add(well);
-    m.position.set(px, 0.0055, pz);
+    const py = part('Pad') ? 0 : 0.0055;
+    m.position.set(px, py, pz);
     m.castShadow = true;
     m.userData.ctl = ctl;
-    m.userData.baseY = 0.0055;
+    m.userData.baseY = py;
     top.add(m);
     pickables.push(m);
     return m;
@@ -293,6 +335,25 @@ export async function create(o) {
   function knob(top, px, pz, r, ctl, capColor) {
     const g = new THREE.Group();
     g.position.set(px, 0, pz);
+    if (part('Knob_Body')) {
+      // the modelled knob: rubber skirt, knurled grip, brushed cap, white pointer
+      g.scale.set(r / 0.011, 1, r / 0.011);
+      const body = P.Knob_Body.clone();
+      const cap = P.Knob_Cap.clone();
+      if (capColor) {
+        cap.material = P.Knob_Cap.material.clone();
+        cap.material.color.set(capColor);
+        cap.material.metalness = 0.6;
+      }
+      g.add(P.Knob_Skirt.clone(), body, cap, P.Knob_Line.clone());
+      top.add(g);
+      if (ctl) {
+        body.userData.ctl = ctl;
+        cap.userData.ctl = ctl;
+        pickables.push(body, cap);
+      }
+      return { g, set: (v) => (g.rotation.y = (0.5 - clamp(v)) * Math.PI * 1.5) };
+    }
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.18, r * 1.24, 0.003, 48), mats.rubber);
     skirt.position.y = 0.0015;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 0.016, 48), [knurlMat, mats.rubber, mats.rubber]);
@@ -319,11 +380,18 @@ export async function create(o) {
     const lip = new THREE.Mesh(new RoundedBoxGeometry(horizontal ? len + 0.017 : 0.0075, 0.0006, horizontal ? 0.0075 : len + 0.017, 1, 0.0003), trimMat);
     lip.position.set(px, 0.0003, pz);
     top.add(lip);
-    const capM = new THREE.Mesh(new RoundedBoxGeometry(horizontal ? 0.018 : 0.013, 0.012, horizontal ? 0.013 : 0.018, 3, 0.0028), mats.fader);
+    const real = !!part('Fader_Cap');
+    const capM = real ? P.Fader_Cap.clone() : new THREE.Mesh(new RoundedBoxGeometry(horizontal ? 0.018 : 0.013, 0.012, horizontal ? 0.013 : 0.018, 3, 0.0028), mats.fader);
     capM.castShadow = true;
-    const line = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 0.0015 : 0.011, 0.0008, horizontal ? 0.011 : 0.0015), mats.white);
-    line.position.y = 0.0062;
-    capM.add(line);
+    if (real) {
+      capM.add(P.Fader_Line.clone());
+      if (horizontal) capM.rotation.y = Math.PI / 2;
+    } else {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 0.0015 : 0.011, 0.0008, horizontal ? 0.011 : 0.0015), mats.white);
+      line.position.y = 0.0062;
+      capM.add(line);
+    }
+    const capY = real ? 0 : 0.006;
     top.add(capM);
     if (ctl) {
       capM.userData.ctl = ctl;
@@ -332,26 +400,28 @@ export async function create(o) {
     return {
       set(v) {
         v = clamp(v);
-        if (horizontal) capM.position.set(px - len / 2 + v * len, 0.006, pz);
-        else capM.position.set(px, 0.006, pz + len / 2 - v * len);
+        if (horizontal) capM.position.set(px - len / 2 + v * len, capY, pz);
+        else capM.position.set(px, capY, pz + len / 2 - v * len);
       },
     };
   }
   // a round or square push button with a light ring
   function button(top, px, pz, size, color, ctl, round = true) {
-    const geo = round ? new THREE.CylinderGeometry(size / 2, size / 2, 0.007, 40) : new RoundedBoxGeometry(size, 0.007, size * 0.62, 2, 0.002);
+    const real = !!part('Button_Round');
+    const geo = real ? scaledGeo(round ? 'Button_Round' : 'Button_Square', size, size) : round ? new THREE.CylinderGeometry(size / 2, size / 2, 0.007, 40) : new RoundedBoxGeometry(size, 0.007, size * 0.62, 2, 0.002);
     const mat = new THREE.MeshStandardMaterial({ color: 0x1c1d21, emissive: new THREE.Color(color), emissiveIntensity: 0.12, roughness: 0.5, metalness: 0.2 });
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(px, 0.0035, pz);
+    const by = real ? 0 : 0.0035;
+    m.position.set(px, by, pz);
     m.castShadow = true;
     if (round) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(size / 2 + 0.0012, 0.0011, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), toneMapped: false }));
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.0045;
+      ring.position.y = real ? 0.0058 : 0.0045;
       m.add(ring);
       m.userData.ring = ring;
     }
-    m.userData.baseY = 0.0035;
+    m.userData.baseY = by;
     m.userData.color = new THREE.Color(color);
     top.add(m);
     if (ctl) {
@@ -409,19 +479,29 @@ export async function create(o) {
   // ---------- the booth ----------
   const booth = new THREE.Group();
   scene.add(booth);
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, toneMapped: false });
+  if (P && P.Booth) {
+    const b = P.Booth.clone(true);
+    b.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      if (o.name === 'Booth_LED') o.material = stripMat;
+    });
+    booth.add(b);
+  }
   const table = new THREE.Mesh(new RoundedBoxGeometry(2.24, 0.05, 0.74, 3, 0.012), mats.table);
   table.position.set(0, -0.025, 0.02);
   table.receiveShadow = true;
-  booth.add(table);
+  if (!P || !P.Booth) booth.add(table);
   const edge = new THREE.Mesh(new RoundedBoxGeometry(2.25, 0.012, 0.012, 2, 0.004), trimMat);
   edge.position.set(0, -0.006, 0.392);
-  booth.add(edge);
+  if (!P || !P.Booth) booth.add(edge);
   const front = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.92, 0.66), new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: 0.4, roughness: 0.6 }));
   front.position.set(0, -0.5, 0.02);
-  booth.add(front);
+  if (!P || !P.Booth) booth.add(front);
   // LED strips along both long edges of the booth (theme colour)
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, toneMapped: false });
-  for (const z of [0.39, -0.35]) {
+  for (const z of P && P.Booth ? [] : [0.39, -0.35]) {
     const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.008, 0.008), stripMat);
     s.position.set(0, -0.056, z);
     booth.add(s);
@@ -434,7 +514,7 @@ export async function create(o) {
     const unit = new THREE.Group();
     unit.position.set(n === 'A' ? -0.385 : 0.385, 0, 0);
     booth.add(unit);
-    unit.add(unitBody(PW, PD, PHF, PHB));
+    unit.add(unitBody(PW, PD, PHF, PHB, 'Player'));
     contactShadow(unit, PW, PD);
     const top = topOf(unit, PD, PHF, PHB);
     plate(top, PW, PD, (x, X, Z) => {
@@ -501,7 +581,15 @@ export async function create(o) {
     ledRing.position.y = 0.0145;
     platter.add(dm);
     dm.position.y = 0.0065;
-    jog.add(base, ring, platter, ledRing);
+    if (part('Jog_Platter')) {
+      // the modelled jog: chrome bezel over a dark well, grooved platter with a recess for the display, metal edge band
+      platter.geometry = P.Jog_Platter.geometry;
+      platter.material = platter.material[1];
+      platter.position.y = 0;
+      dm.position.y = 0.0131;
+      ledRing.position.y = 0.0146;
+      jog.add(P.Jog_Housing.clone(true), P.Jog_Edge.clone(), platter, ledRing);
+    } else jog.add(base, ring, platter, ledRing);
     platter.userData.ctl = { kind: 'jog', deck: n, label: `Deck ${n} jog wheel: it turns with the song` };
     pickables.push(platter);
     const play = button(top, -0.128, 0.187, 0.032, '#2bff7a', { kind: 'play', label: 'Play / Stop the set' });
@@ -515,7 +603,7 @@ export async function create(o) {
   const MW = 0.407, MD = 0.458, MHF = 0.072, MHB = 0.104;
   const mixer = new THREE.Group();
   booth.add(mixer);
-  mixer.add(unitBody(MW, MD, MHF, MHB));
+  mixer.add(unitBody(MW, MD, MHF, MHB, 'Mixer'));
   contactShadow(mixer, MW, MD);
   const mtop = topOf(mixer, MD, MHF, MHB);
   const CHX = [-0.0825, -0.0275, 0.0275, 0.0825];
@@ -570,7 +658,7 @@ export async function create(o) {
   const sampler = new THREE.Group();
   sampler.position.set(-0.8, 0, 0.06);
   booth.add(sampler);
-  sampler.add(unitBody(SW, SD, SHF, SHB));
+  sampler.add(unitBody(SW, SD, SHF, SHB, 'Sampler'));
   contactShadow(sampler, SW, SD);
   const stop = topOf(sampler, SD, SHF, SHB);
   const PITCH = 0.056;
@@ -613,7 +701,7 @@ export async function create(o) {
   const synth = new THREE.Group();
   synth.position.set(0.81, 0, 0.1);
   booth.add(synth);
-  synth.add(unitBody(YW, YD, YHF, YHB));
+  synth.add(unitBody(YW, YD, YHF, YHB, 'Synth'));
   contactShadow(synth, YW, YD);
   const ytop = topOf(synth, YD, YHF, YHB);
   plate(ytop, YW, YD, (x, X, Z) => {
@@ -644,172 +732,69 @@ export async function create(o) {
     x.textAlign = 'center';
     x.fillText(lab, 32, 172);
     const t = tex(c);
-    const m = new THREE.Mesh(printedTop(new RoundedBoxGeometry(KW, 0.014, 0.085, 3, 0.0025), 0.5, 0.97), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, emissive: new THREE.Color(HY_COLOR), emissiveIntensity: 0 }));
-    m.position.set(kx + KW / 2 - 0.0, 0.007, 0.07);
+    const m = new THREE.Mesh(part('Key_White') ? P.Key_White.geometry : printedTop(new RoundedBoxGeometry(KW, 0.014, 0.085, 3, 0.0025), 0.5, 0.97), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, emissive: new THREE.Color(HY_COLOR), emissiveIntensity: 0 }));
+    const ky = part('Key_White') ? 0 : 0.007;
+    m.position.set(kx + KW / 2 - 0.0, ky, 0.07);
     m.castShadow = true;
     m.userData.ctl = { kind: 'note', n: i, label: `Note ${i + 1} (key ${lab})` };
-    m.userData.baseY = 0.007;
+    m.userData.baseY = ky;
     ytop.add(m);
     pickables.push(m);
     keys.push(m);
     if ([0, 1, 3, 4, 5].includes(i)) {
-      const b = new THREE.Mesh(new RoundedBoxGeometry(0.026, 0.012, 0.05, 2, 0.002), mats.black);
-      b.position.set(kx + KW + 0.001, 0.019, 0.05);
+      const b = part('Key_Black') ? P.Key_Black.clone() : new THREE.Mesh(new RoundedBoxGeometry(0.026, 0.012, 0.05, 2, 0.002), mats.black);
+      b.position.set(kx + KW + 0.001, part('Key_Black') ? 0.0135 : 0.019, 0.05);
       ytop.add(b);
     }
   });
 
-  // ---------- the club: LED wall, intelligent lights, lasers ----------
-  const WALL_W = 2.0, WALL_H = WALL_W * (9 / 16);
-  const wallZ = -2.2, wallY = 0.56;
-  const wallU = {
-    uT: { value: 0 }, uL: { value: 0 }, uB: { value: 0 },
-    uC1: { value: new THREE.Color(0x00e5ff) }, uC2: { value: new THREE.Color(0x7c4dff) },
-  };
-  const wall = new THREE.Mesh(
-    new THREE.PlaneGeometry(WALL_W, WALL_H),
+  // ---------- the studio: a dark backdrop with a soft glow in the DJ type's colours, and a floor ----------
+  const glowU = { uC1: { value: new THREE.Color(0x00e5ff) }, uC2: { value: new THREE.Color(0x7c4dff) }, uL: { value: 0 }, uT: { value: 0 } };
+  const backdrop = new THREE.Mesh(
+    new THREE.PlaneGeometry(9, 4.5),
     new THREE.ShaderMaterial({
-      uniforms: wallU,
-      toneMapped: false,
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uT, uL, uB; uniform vec3 uC1, uC2; varying vec2 vUv;
+      uniforms: glowU,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 uC1; uniform vec3 uC2; uniform float uL; uniform float uT; varying vec2 vUv;
         void main(){
-          vec2 grid = vec2(176.0, 99.0);
-          vec2 cell = floor(vUv * grid); vec2 f = fract(vUv * grid) - 0.5;
-          vec2 p = (cell + 0.5) / grid - 0.5; p.x *= 16.0 / 9.0;
-          float r = length(p); float a = atan(p.y, p.x);
-          float rings = sin(r * 26.0 - uT * 2.6 - uB * 1.5) * 0.5 + 0.5;
-          float rays = sin(a * 6.0 + uT * 0.5 + sin(uT * 0.3) * 2.0) * 0.5 + 0.5;
-          float v = smoothstep(0.45, 1.0, rings * 0.65 + rays * 0.45) * (0.28 + uL * 0.9);
-          vec3 col = mix(uC2, uC1, rings) * v * 1.35 + uC1 * uB * 0.12 * (1.0 - r);
-          float led = smoothstep(0.5, 0.28, length(f));
-          gl_FragColor = vec4(col * led, 1.0);
+          vec2 p = (vUv - vec2(0.5, 0.42)) * vec2(1.9, 1.0);
+          float r = length(p);
+          vec3 c = mix(uC1, uC2, smoothstep(-0.6, 0.6, p.x + 0.25 * sin(uT * 0.25)));
+          float glow = exp(-r * r * 9.0) * (0.05 + 0.07 * uL);
+          float haze = exp(-r * r * 2.0) * 0.012;
+          gl_FragColor = vec4(c * (glow + haze) + vec3(0.006, 0.006, 0.008), 1.0);
         }`,
     })
   );
-  wall.position.set(0, wallY, wallZ);
-  scene.add(wall);
-  const wallFrame = new THREE.Mesh(new THREE.BoxGeometry(WALL_W + 0.08, WALL_H + 0.08, 0.06), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.6, metalness: 0.4 }));
-  wallFrame.position.set(0, wallY, wallZ - 0.035);
-  scene.add(wallFrame);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ color: 0x010102, roughness: 0.95, envMapIntensity: 0 }));
-  back.position.set(0, 1.5, -2.45);
-  scene.add(back);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x020203, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.03 }));
+  backdrop.position.set(0, 0.55, -1.7);
+  scene.add(backdrop);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.35, metalness: 0.2, envMapIntensity: 0.3 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.96;
+  floor.position.y = -0.97;
   floor.receiveShadow = true;
   scene.add(floor);
-  // truss above and two towers either side of the wall
-  const trussBar = (len, x, y, z, vertical) => {
-    const g = new THREE.Group();
-    for (const [dx, dz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 8), mats.truss);
-      tube.position.set(vertical ? dx : 0, vertical ? 0 : dx, dz);
-      if (!vertical) tube.rotation.z = Math.PI / 2;
-      g.add(tube);
-    }
-    const seg = 0.3;
-    const n = Math.floor(len / seg);
-    const brace = new THREE.CylinderGeometry(0.007, 0.007, Math.hypot(seg, 0.24), 6);
-    const ang = Math.atan2(0.24, seg);
-    for (let i = 0; i < n; i++) {
-      const p = -len / 2 + (i + 0.5) * seg;
-      for (const face of [-0.12, 0.12]) {
-        const b = new THREE.Mesh(brace, mats.truss);
-        if (vertical) { b.position.set(0, p, face); b.rotation.z = (i % 2 ? 1 : -1) * ang; }
-        else { b.position.set(p, 0, face); b.rotation.z = Math.PI / 2 + (i % 2 ? 1 : -1) * ang; }
-        g.add(b);
-      }
-    }
-    g.position.set(x, y, z);
-    scene.add(g);
-  };
-  trussBar(4.2, 0, 1.78, -2.1, false);
-  trussBar(2.75, -1.85, 0.4, -2.1, true);
-  trussBar(2.75, 1.85, 0.4, -2.1, true);
 
-  // beams: a soft cone of light in the haze, brightest at the lens
-  const beamMat = (color) =>
-    new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color(color) }, uI: { value: 1 } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-      vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV;
-        void main(){ vY = uv.y; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uI; varying float vY; varying vec3 vN; varying vec3 vV;
-        void main(){ float along = pow(vY, 2.2); float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0); gl_FragColor = vec4(uColor, uI * along * edge * 0.42); }`,
-    });
-  const BEAM_LEN = 7;
-  const beamGeo = new THREE.CylinderGeometry(0.02, 0.5, BEAM_LEN, 32, 1, true);
-  beamGeo.translate(0, -BEAM_LEN / 2, 0);
-  const heads = [];
-  function movingHead(x, y, z, hang) {
-    const base = new THREE.Group();
-    base.position.set(x, y, z);
-    if (hang) base.rotation.x = Math.PI;
-    const foot = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.07, 0.2, 2, 0.015), mats.side);
-    const yoke = new THREE.Group();
-    yoke.position.y = 0.04;
-    for (const sx of [-0.1, 0.1]) {
-      const arm = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.2, 0.08, 2, 0.01), mats.side);
-      arm.position.set(sx, 0.1, 0);
-      yoke.add(arm);
-    }
-    const head = new THREE.Group();
-    head.position.y = 0.15;
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.2, 24), mats.side);
-    const lensMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), lensMat);
-    lens.rotation.x = Math.PI / 2;
-    lens.position.y = -0.101;
-    const beam = new THREE.Mesh(beamGeo, beamMat(0xffffff));
-    beam.position.y = -0.1;
-    beam.renderOrder = 5;
-    head.add(can, lens, beam);
-    yoke.add(head);
-    base.add(foot, yoke);
-    scene.add(base);
-    const h = { base, yoke, head, beam, lensMat, i: heads.length, hang };
-    heads.push(h);
-    return h;
-  }
-  for (const sx of [-1, 1]) for (const y of [-0.45, 0.2, 0.85]) movingHead(sx * 1.85, y, -1.88, false).side = sx;
-  for (let i = 0; i < 6; i++) movingHead(-1.5 + i * 0.6, 1.66, -1.9, true).side = 0;
-  // lasers: thin lines fanning from the top of the wall, for the harder DJ types
-  const laserGroup = new THREE.Group();
-  laserGroup.position.set(0, 1.62, -2.0);
-  scene.add(laserGroup);
-  const laserMat = new THREE.MeshBasicMaterial({ color: 0x33ff66, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const lasers = [];
-  for (let i = 0; i < 8; i++) {
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0035, 9, 6, 1, true), laserMat);
-    l.geometry.translate(0, -4.5, 0);
-    laserGroup.add(l);
-    lasers.push(l);
-  }
-
-  // ---------- lights ----------
-  scene.add(new THREE.HemisphereLight(0x30344a, 0x000000, 0.18));
-  const key = new THREE.SpotLight(0xfff1e0, 20, 7, 0.75, 0.7, 2);
-  key.position.set(0.1, 2.1, 1.0);
-  key.target.position.set(0, 0, 0.0);
+  // ---------- lights: a soft studio key from above the DJ, coloured rim lights behind the gear, a cool fill ----------
+  scene.add(new THREE.HemisphereLight(0x3a4058, 0x050505, 0.35));
+  const key = new THREE.SpotLight(0xfff4e8, 30, 8, 0.62, 1, 2);
+  key.position.set(0.35, 2.7, 1.7);
+  key.target.position.set(0, 0, 0.05);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.01;
+  key.shadow.radius = 4;
+  key.shadow.bias = -0.0003;
+  key.shadow.normalBias = 0.012;
   scene.add(key, key.target);
-  const rimA = new THREE.PointLight(0x00e5ff, 2.5, 5, 2);
-  rimA.position.set(-1.1, 0.55, -0.9);
-  const rimB = new THREE.PointLight(0x7c4dff, 2.5, 5, 2);
-  rimB.position.set(1.1, 0.55, -0.9);
-  const wallLight = new THREE.DirectionalLight(0x00e5ff, 0.4);
-  wallLight.position.set(0, 1, -3);
-  wallLight.target.position.set(0, 0, 0.3);
-  scene.add(rimA, rimB, wallLight, wallLight.target);
+  const fill = new THREE.DirectionalLight(0x9fb4ff, 0.35);
+  fill.position.set(-2, 1.2, 2);
+  scene.add(fill);
+  const rimA = new THREE.SpotLight(0x00e5ff, 4, 6, 0.8, 0.9, 2);
+  rimA.position.set(-2.2, 1.3, -0.5);
+  rimA.target.position.set(-0.4, 0, 0.1);
+  const rimB = new THREE.SpotLight(0x7c4dff, 4, 6, 0.8, 0.9, 2);
+  rimB.position.set(2.2, 1.3, -0.5);
+  rimB.target.position.set(0.4, 0, 0.1);
+  scene.add(rimA, rimA.target, rimB, rimB.target);
 
   // ---------- the animated 3D letters ----------
   const font = new FontLoader().parse(await (await fetch(new URL('../fonts/bebas-neue.typeface.json', import.meta.url))).json());
@@ -826,8 +811,8 @@ export async function create(o) {
     return glyphCache[k];
   };
   const letters = new THREE.Group();
-  letters.position.set(0, 0.07, -0.95);
-  letters.rotation.x = -0.28;
+  // on the logo plate across the front of the booth (the plate is 0.9 x 0.2 m, its face at z 0.461)
+  letters.position.set(0, -0.285, 0.49);
   scene.add(letters);
   let lettersFor = '';
   function buildLetters(styleName) {
@@ -848,6 +833,9 @@ export async function create(o) {
         width += adv;
       }
     });
+    // fit the name on the logo plate
+    const fit = Math.min(0.62, 0.84 / width);
+    letters.scale.setScalar(fit);
     items.forEach((it, i) => {
       const { g } = glyph(it.ch, it.size);
       const mat = new THREE.MeshPhysicalMaterial({ color: 0xe6e9f0, metalness: 1, roughness: 0.22, emissive: 0xffffff, emissiveIntensity: 0.2, clearcoat: 0.6, envMapIntensity: 2.2 });
@@ -1112,22 +1100,15 @@ export async function create(o) {
   };
   addEventListener('keydown', onKey);
 
-  // ---------- the YouTube player's place: exactly over the LED wall ----------
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => new THREE.Vector3(sx * WALL_W * 0.5, wallY + sy * WALL_H * 0.5, wallZ));
+  // ---------- the YouTube player's place: a flat screen above the console ----------
   let slotKey = '';
   function placeSlot() {
     const r = canvas.getBoundingClientRect();
-    // the largest upright box that stays inside the wall as it is seen (corners: bottom-left, bottom-right, top-right, top-left)
-    const q = corners.map((c) => {
-      const p = c.clone().project(camera);
-      return [((p.x + 1) / 2) * r.width, ((1 - p.y) / 2) * r.height];
-    });
-    const x0 = Math.max(q[0][0], q[3][0]), x1 = Math.min(q[1][0], q[2][0]);
-    const y0 = Math.max(q[2][1], q[3][1]), y1 = Math.min(q[0][1], q[1][1]);
-    // keep 16:9 inside the wall's outline
-    let w = x1 - x0, h = y1 - y0, left = x0, topY = y0;
-    if (w / h > 16 / 9) { const nw = (h * 16) / 9; left += (w - nw) / 2; w = nw; } else { const nh = (w * 9) / 16; topY += (h - nh) / 2; h = nh; }
-    const k = [left, topY, w, h].map((v) => Math.round(v)).join(',');
+    // a 16:9 screen centred near the top of the view, over the backdrop and clear of the gear
+    let h = Math.max(200, Math.min(300, r.height * 0.27));
+    let w = (h * 16) / 9;
+    if (w > r.width * 0.92) { w = r.width * 0.92; h = (w * 9) / 16; }
+    const k = [(r.width - w) / 2, 10, w, h].map((v) => Math.round(v)).join(',');
     if (k === slotKey) return;
     slotKey = k;
     const [a, b, c, d] = k.split(',');
@@ -1322,75 +1303,30 @@ export async function create(o) {
       drawSmall(yScr, [hy.on ? (hy.ai ? 'LIVE · AI PLAYS' : 'LIVE · YOU PLAY') : 'LIVE: OFF', hy.on ? parts.join(' · ') || 'nothing playing yet' : 'press LIVE ON/OFF'], hy.on ? HY_COLOR : '#6b7385');
     }
 
-    // the club
+    // the studio: backdrop glow and rim lights breathe with the music, the LED strip takes the DJ type's colour
     if (frameN % 30 === 2) {
-      wallU.uC1.value.copy(c1);
-      wallU.uC2.value.copy(c2);
+      glowU.uC1.value.copy(c1);
+      glowU.uC2.value.copy(c2);
       stripMat.color.copy(c1).multiplyScalar(1.6);
       rimA.color.copy(c1);
       rimB.color.copy(c2);
     }
-    wallU.uT.value = t;
-    wallU.uL.value = playing ? level : 0.05;
-    wallU.uB.value = playing ? onBeat : 0;
-    wallLight.color.copy(c1).lerp(c2, 0.5 + 0.5 * Math.sin(t * 0.5));
-    wallLight.intensity = 0.12 + energy * 0.3;
-    rimA.intensity = 0.6 + energy * 2.2 * (0.6 + 0.4 * onBeat);
-    rimB.intensity = 0.6 + energy * 2.2 * (0.6 + 0.4 * Math.pow(1 - ((beatPhase + 0.5) % 1), 6));
+    glowU.uT.value = t;
+    glowU.uL.value = playing ? level * (0.6 + 0.4 * onBeat) : 0;
+    rimA.intensity = 2.5 + energy * 4 * (0.75 + 0.25 * onBeat);
+    rimB.intensity = 2.5 + energy * 4 * (0.75 + 0.25 * Math.pow(1 - ((beatPhase + 0.5) % 1), 6));
     if (Math.floor(beatPhase / 8) !== pattern) {
       pattern = Math.floor(beatPhase / 8);
       flash = 1;
     }
     flash *= 0.9;
-    const pat = pattern % 4;
-    const sp = (beatPhase / 4) * Math.PI;
-    for (const h of heads) {
-      const k = h.i;
-      let pan, tilt;
-      if (h.side) {
-        // side towers: sweep across the room
-        if (pat === 0) { pan = Math.sin(sp + k * 0.6) * 0.9; tilt = 0.9 + Math.sin(sp * 0.5 + k) * 0.35; }
-        else if (pat === 1) { pan = -h.side * (0.6 + Math.sin(sp) * 0.5); tilt = 1.1 + 0.3 * Math.sin(sp * 2 + k); }
-        else if (pat === 2) { pan = Math.sin(sp * 2 + k) * 0.5 - h.side * 0.5; tilt = 0.7 + Math.cos(sp * 2 + k) * 0.4; }
-        else { pan = -h.side * 0.9 + Math.sin(sp + k) * 0.15; tilt = 1.35 + Math.sin(sp * 4 + k * 0.4) * 0.12; }
-        h.yoke.rotation.y = pan * h.side;
-        h.head.rotation.x = -tilt;
-      } else {
-        // the hanging row: fans and waves over the crowd
-        const j = k - 6 - 2.5;
-        if (pat === 0) { pan = 0; tilt = 0.45 + j * 0.16 * Math.sin(sp); }
-        else if (pat === 1) { pan = Math.sin(sp * 2 + j) * 0.6; tilt = 0.6; }
-        else if (pat === 2) { pan = j * 0.12; tilt = 0.35 + 0.35 * Math.sin(sp * 2 + j * 0.8); }
-        else { pan = Math.sin(sp + j * 0.5) * 0.4; tilt = 0.9 - Math.abs(j) * 0.1; }
-        h.yoke.rotation.y = pan;
-        h.head.rotation.x = -0.55 - tilt * 0.6;
-      }
-      const useC = (k + pattern) % 2 ? c1 : c2;
-      const strobe = pat === 3 && (style.traits && style.traits.Energy >= 8) ? (Math.floor(beatPhase * 4) % 2 ? 1 : 0.2) : 1;
-      const inten = playing ? (0.35 + energy * 0.9) * (0.65 + 0.35 * (h.side ? onBeat : Math.pow(1 - ((beatPhase + k * 0.125) % 1), 4))) * strobe : 0.1;
-      tmpC.copy(useC).lerp(new THREE.Color(0xffffff), flash * 0.6);
-      h.beam.material.uniforms.uColor.value.copy(tmpC);
-      h.beam.material.uniforms.uI.value = inten;
-      h.lensMat.color.copy(tmpC).multiplyScalar(0.4 + inten * 3);
-    }
-    const laserOn = playing && ['techno', 'trance', 'psytrance', 'festival', 'hardstyle', 'dubstep', 'dnb'].includes(style.id);
-    laserGroup.visible = laserOn;
-    if (laserOn) {
-      laserMat.color.setHSL((t * 0.03) % 1 < 0.5 ? 0.33 : 0.0, 1, 0.5);
-      laserMat.opacity = 0.25 + 0.4 * onBeat * level;
-      lasers.forEach((l, i) => {
-        const j = i - 3.5;
-        l.rotation.z = j * (0.13 + 0.07 * Math.sin(sp * 0.5));
-        l.rotation.x = -(1.45 + 0.06 * Math.sin(sp + i * 0.2));
-      });
-    }
     // the letters: a wave runs through them on every beat; colours drift between the DJ type's two colours
     for (const m of letters.children) {
       const u = m.userData;
       const ph = (((beatPhase - u.i * 0.07) % 1) + 1) % 1;
       const bounce = playing ? Math.pow(clamp(1 - ph * 2.2), 3) : 0;
-      m.position.y = (u.line ? 0.02 : 0) + bounce * (u.line ? 0.035 : 0.05) * (0.5 + level) + Math.sin(t * 1.3 + u.i * 0.5) * 0.006;
-      m.rotation.y = Math.sin(t * 0.9 + u.i * 0.45) * 0.18;
+      m.position.y = (u.line ? 0.02 : 0) + bounce * 0.03 * (0.5 + level) + Math.sin(t * 1.3 + u.i * 0.5) * 0.004;
+      m.rotation.y = Math.sin(t * 0.9 + u.i * 0.45) * 0.12;
       m.rotation.z = Math.sin(t * 0.7 + u.i) * 0.03;
       const s = 1 + bounce * 0.08;
       m.scale.set(s, s, s);
