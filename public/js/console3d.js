@@ -82,7 +82,7 @@ export async function create(o) {
   // ---------- the Blender model: bodies, booth and parts by name ----------
   let P = null;
   try {
-    const gl = await new GLTFLoader().loadAsync(new URL('../models/console-v001.glb', import.meta.url).href);
+    const gl = await new GLTFLoader().loadAsync(new URL('../models/console-v002.glb', import.meta.url).href);
     P = {};
     gl.scene.traverse((o) => { if (o.name) P[o.name] = o; });
     for (const o of Object.values(P)) if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
@@ -812,7 +812,7 @@ export async function create(o) {
   };
   const letters = new THREE.Group();
   // on the logo plate across the front of the booth (the plate is 0.9 x 0.2 m, its face at z 0.461)
-  letters.position.set(0, -0.285, 0.49);
+  letters.position.set(0, -0.292, 0.474);
   scene.add(letters);
   let lettersFor = '';
   function buildLetters(styleName) {
@@ -834,7 +834,7 @@ export async function create(o) {
       }
     });
     // fit the name on the logo plate
-    const fit = Math.min(0.62, 0.84 / width);
+    const fit = Math.min(0.46, 0.8 / width);
     letters.scale.setScalar(fit);
     items.forEach((it, i) => {
       const { g } = glyph(it.ch, it.size);

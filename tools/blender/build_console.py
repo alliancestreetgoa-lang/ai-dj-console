@@ -28,6 +28,7 @@ ap.add_argument("--blend", required=True)
 ap.add_argument("--glb", required=True)
 ap.add_argument("--render", default="")
 ap.add_argument("--allow-overwrite", action="store_true")
+ap.add_argument("--bake", action="store_true", help="bake shadows and surface detail with Cycles (tools/blender/bake_details.py)")
 args = ap.parse_args(argv)
 BLEND = Path(args.blend).resolve()
 GLB = Path(args.glb).resolve()
@@ -85,6 +86,9 @@ M = {
     "slat": mat("M_Slat", srgb("#2a1d16"), metal=0.0, rough=0.5, coat=0.35, coat_rough=0.3),
     "led": mat("M_LED", srgb("#00e5ff"), emit=srgb("#00e5ff"), emit_strength=6.0),
     "logo": mat("M_Logo", srgb("#050506"), metal=0.6, rough=0.3),
+    "cable": mat("M_Cable", srgb("#0c0c0d"), metal=0.0, rough=0.45, coat=0.2, coat_rough=0.4),
+    "plastic": mat("M_Plastic", srgb("#141416"), metal=0.0, rough=0.4, coat=0.3, coat_rough=0.3),
+    "cushion": mat("M_Cushion", srgb("#0e0e10"), metal=0.0, rough=0.55),
 }
 
 
@@ -322,6 +326,79 @@ bm = bmesh.new()
 box(bm, 0, -0.452, -0.955, TW, 0.012, 0.03)
 new_obj("Booth_Trim", bm, M["alu"], booth, mods=bevel(0.003, 2))
 
+# ---------------------------------------------------------------- cables and headphones on the desk
+def tubes(name, paths, r, material, parent):
+    """Round cables along smooth curves through the given points (one mesh for all of them)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 3
+    cu.resolution_u = 10
+    cu.use_fill_caps = True
+    for pts in paths:
+        sp = cu.splines.new("BEZIER")
+        sp.bezier_points.add(len(pts) - 1)
+        for bp, pt in zip(sp.bezier_points, pts):
+            bp.co = pt
+            bp.handle_left_type = bp.handle_right_type = "AUTO"
+    tmp = bpy.data.objects.new(name + "_curve", cu)
+    scene.collection.objects.link(tmp)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    me.name = name
+    ob = bpy.data.objects.new(name, me)
+    ob["managed"] = True
+    scene.collection.objects.link(ob)
+    me.materials.append(material)
+    for poly in me.polygons:
+        poly.use_smooth = True
+    ob.parent = parent
+    return ob
+
+# where the units stand (Blender x, y = -three z) and their back edge; the cables leave the back panels,
+# lie on the desk and drop over its back edge
+CR = 0.0035
+BACK = TY + TD / 2                                  # Blender y of the desk's back edge (0.35)
+plugs = [(-0.385 - 0.06, 0.2265), (-0.385 + 0.07, 0.2265), (0.385 - 0.07, 0.2265), (0.385 + 0.06, 0.2265),
+         (-0.09, 0.229), (0.0, 0.229), (0.09, 0.229), (-0.64, 0.105), (0.84, 0.03), (0.74, 0.03)]
+paths = []
+for i, (x, yb) in enumerate(plugs):
+    drift = 0.025 * math.sin(i * 2.3)
+    paths.append([(x, yb + 0.004, 0.028), (x, yb + 0.035, 0.012), (x + drift * 0.5, yb + 0.08, CR),
+                  (x + drift, BACK - 0.03, CR), (x + drift, BACK + 0.012, -0.012), (x + drift * 1.4, BACK + 0.02, -0.3),
+                  (x + drift * 2, BACK + 0.03, -0.7)])
+tubes("Booth_Cables", paths, CR, M["cable"], booth)
+
+# DJ headphones lying flat behind the sampler: two cups with cushions, a padded band, metal yokes
+HX, HY = -0.83, 0.25
+bm = bmesh.new()
+for sx in (-1, 1):
+    cyl(bm, 0.043, 0.041, 0.0, 0.03, 48, HX + sx * 0.085, HY)
+new_obj("Booth_Headphones", bm, M["plastic"], booth, mods=bevel(0.004, 3))
+hp = bpy.data.objects["Booth_Headphones"]
+bm = bmesh.new()
+for sx in (-1, 1):
+    rings = lathe(bm, [(0.017, 0.03), (0.04, 0.03), (0.046, 0.036), (0.046, 0.044), (0.04, 0.05), (0.022, 0.05), (0.017, 0.046)], 48)
+    for ring in rings:
+        for v in ring:
+            v.co.x += HX + sx * 0.085
+            v.co.y += HY
+new_obj("Booth_Headphones_Cushions", bm, M["cushion"], hp)
+pts = [(HX + 0.085 * math.cos(a), HY + 0.012 + 0.085 * math.sin(a), 0.022 + 0.01 * math.sin(a)) for a in [i * math.pi / 8 for i in range(9)]]
+tubes("Booth_Headphones_Band", [pts], 0.0085, M["leather"], hp)
+bm = bmesh.new()
+for sx in (-1, 1):
+    box(bm, HX + sx * 0.086, HY + 0.0, 0.031, 0.006, 0.05, 0.004)
+new_obj("Booth_Headphones_Yokes", bm, M["alu"], hp, mods=bevel(0.0015, 2))
+# the coiled cord from the left cup, lying on the desk
+coil = [(HX - 0.12 - 0.006 * math.cos(t * 1.7), HY - 0.03 - t * 0.012, CR + 0.004 * (1 + math.sin(t * 1.7))) for t in range(0, 14)]
+tubes("Booth_Headphones_Cord", [[(HX - 0.12, HY, 0.012)] + coil + [(HX - 0.1, HY - 0.2, CR)]], 0.0025, M["cable"], hp)
+
+if args.bake:
+    exec(compile(open(Path(__file__).with_name("bake_details.py")).read(), "bake_details.py", "exec"))
+
 # ---------------------------------------------------------------- validate, save, export
 report = {"objects": {}, "tris": 0}
 dg = bpy.context.evaluated_depsgraph_get()
@@ -348,7 +425,8 @@ bpy.context.view_layer.objects.active = ROOT
 GLB.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", use_selection=True, export_apply=True,
                           export_animations=False, export_cameras=False, export_lights=False, export_extras=True,
-                          export_image_format="AUTO", export_draco_mesh_compression_enable=False)
+                          export_image_format="WEBP" if args.bake else "AUTO", export_image_quality=88,
+                          export_draco_mesh_compression_enable=False)
 report["glb_bytes"] = GLB.stat().st_size
 
 # ---------------------------------------------------------------- optional check render (not saved)
