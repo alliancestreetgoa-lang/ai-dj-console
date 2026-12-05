@@ -260,3 +260,14 @@ body:not(.hybrid) .pad-row.hy-notes{display:none}
 .pad.wait{animation:padwait .16s steps(2,jump-none) infinite;border-color:var(--pc)}
 @keyframes padwait{0%{box-shadow:0 0 0 0 transparent}100%{box-shadow:0 0 18px -6px var(--pc);background:color-mix(in srgb,var(--pc) 18%,transparent)}}
 @media(max-width:900px){.pad-level{grid-column:span 2}}
+
+/* ---------- the 3D console ---------- */
+.stage3d{position:relative;height:min(calc(100vh - 150px),60vw);min-height:440px;margin:14px 0 10px;border-radius:18px;overflow:hidden;background:#020207;border:1px solid var(--line);box-shadow:0 30px 80px -40px var(--c1)}
+.stage3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.stage3d .yt-slot{border:0;padding:0;min-height:0;background:transparent;box-shadow:none;border-radius:4px;pointer-events:none}
+.stage3d .yt-slot span{display:none}
+.tip3d{position:absolute;z-index:3;pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:rgba(5,6,12,.86);border:1px solid var(--line);border-radius:8px;padding:5px 9px;white-space:nowrap}
+.hint3d{position:absolute;left:12px;top:10px;margin:0;font-size:11.5px;color:rgba(238,242,255,.7);background:rgba(5,6,12,.55);border-radius:8px;padding:4px 9px;pointer-events:none}
+.stage3d.loading::after{content:"Building the 3D booth…";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+body:not(.c3d) .stage3d{display:none}
+body.c3d #console .decks,body.c3d #pads{display:none}

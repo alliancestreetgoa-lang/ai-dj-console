@@ -582,6 +582,12 @@ function setBeat(step) {
 // the decks go to the top instead, so that the decks and all the pads are seen together (a laptop screen).
 // On a phone neither fits, and the console's heading stays at the top as before.
 function showConsole() {
+  if (document.body.classList.contains('c3d')) {
+    const go3 = () => $('#stage3d').scrollIntoView({ behavior: 'smooth', block: innerHeight > 760 ? 'center' : 'end' });
+    go3();
+    setTimeout(go3, 900);
+    return;
+  }
   const target = () => {
     const c = $('#console').getBoundingClientRect();
     const d = $('#console .decks').getBoundingClientRect();
@@ -1461,6 +1467,44 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+
+// ---------- the 3D console ----------
+// The 3D booth is drawn over the same controls: they stay on the page (hidden) and keep doing all the work.
+window.__dj.ui = { padDown, padUp, padStop, djMove, hyPart, hyNote };
+let c3d = null;
+const homeSlot = () => $('.mixer').insertBefore($('#yt-slot'), $('#scope'));
+async function setView(v, quiet) {
+  const on = v === '3d';
+  store('view', on ? '3d' : '2d');
+  $('#btn-view').textContent = on ? 'Classic view' : '3D console';
+  if (!on) {
+    document.body.classList.remove('c3d');
+    if (c3d) c3d.stop();
+    homeSlot();
+    ytPlace = '';
+    return;
+  }
+  try {
+    if (!c3d) {
+      $('#stage3d').classList.add('loading');
+      const m = await import('./console3d.js');
+      c3d = await m.create({ mount: $('#stage3d'), slot: $('#yt-slot'), onSlot: () => (ytPlace = ''), engine, app, ui: window.__dj.ui, PAD_ROWS, MOVES, HYBRID, HYBRID_ORDER, STYLES });
+      window.__dj.c3d = c3d;
+    }
+    $('#stage3d').append($('#yt-slot'));
+    document.body.classList.add('c3d');
+    c3d.start();
+  } catch (e) {
+    console.error(e);
+    if (!quiet) log(`The 3D console could not start in this browser (${e.message}). The classic console is shown instead.`);
+    setView('2d');
+  } finally {
+    $('#stage3d').classList.remove('loading');
+  }
+}
+$('#btn-view').addEventListener('click', () => setView(document.body.classList.contains('c3d') ? '2d' : '3d'));
+// the 3D booth is the starting view on a computer; on a phone the classic console fits the screen better
+setView(store('view') ? store('view') : innerWidth >= 760 ? '3d' : '2d', true);
 
 renderParties();
 renderCards();

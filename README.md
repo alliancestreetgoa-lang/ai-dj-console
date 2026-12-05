@@ -126,6 +126,16 @@ Mixes only start while the page is on screen (YouTube asks that a player is visi
 ## The console
 Deck A and Deck B take turns: one shows the song on air, the other the next song, cued. In famous mode the middle knobs show VOL A, AI BEAT, AI FX and VOL B, and the crossfader follows the real volume. Everything shown is real: the song's time, the volume the app has set, and the AI's own sound. Under the decks are twenty-two **DJ pads** in four rows (see "The DJ pads" below), the DJ moves row and the Hybrid DJ row. The DJ-type buttons inside the console change the DJ type without scrolling, a click on a DJ card scrolls to the console, and the top bar has a "DJ console" button. When the window is too short to show the console from its heading down to the last row of pads, the page scrolls so that the decks sit at the top and the decks and all the pads are seen together (`showConsole` in `app.js`).
 
+## The 3D console (the starting view on a computer)
+The console is drawn as a real club booth in 3D (`public/js/console3d.js`, three.js r186 copied into `public/vendor/three`, MIT). "Classic view" in the console's top row switches back to the flat console; the choice is remembered. On a phone (window under 760 px wide) the classic console is the starting view, because the booth is small there.
+- **The gear**, sized like the club standard (checked online 5 Dec): two players 329 x 453 mm with a 206 mm jog wheel, a 9-inch-style screen and eight cue pads under it; a four-channel mixer about 407 x 458 mm (TRIM, HI, MID, LOW, COLOR per channel, channel faders with LED meters, crossfader, master meters, beat FX screen); a **sampler** with the 22 pads in four rows, the six DJ moves below them, the brass level knob and a SHIFT button; a **synth** for the Hybrid DJ with the four instruments, LIVE ON/OFF, AI / YOU and an eight-key keyboard. No brand names or logos.
+- **What works there**: every pad (press-down, hold for the horn and trumpet, Shift-click or SHIFT then a pad stops it), the DJ moves, the Hybrid instruments and keys, PLAY / STOP and CUE · MIX NOW on both players, MIX NOW and REC on the mixer, the MASTER knob and the BRASS LEVEL knob (drag up or down). All keyboard keys work as before. Hovering shows each control's name.
+- **What moves by itself**: the jog wheels turn with the song, the screens show the song, its state, a scrolling waveform and the whole song with the playhead (the waveform is drawn from the song's name: YouTube's sound cannot be read), the knobs, faders and crossfader follow the mix, the meters and the beat lights follow the beat, pads light when their sound plays.
+- **The club**: an LED wall with YouTube's player placed exactly on it as a flat page element (never covered, kept inside the wall when the view is turned); nine moving-head lights on truss that sweep and change pattern every eight beats; lasers for Techno, Trance, Psytrance, EDM Festival, Hardstyle, Dubstep and Drum & Bass; the DJ type in **animated 3D letters** (Bebas Neue, SIL Open Font Licence, converted with `tools/make_font.py` in Blender; the licence is in `public/fonts/`) that bounce in a wave on every beat. Colours follow the DJ type.
+- **Turning the view**: drag the room (a little left/right and up/down), double-click to reset.
+- **Smooth on slower computers**: if frames take too long it draws fewer pixels, then drops the glow, then the shadows. It stops drawing while the console is off screen or the tab is hidden.
+- Nothing in the 3D view makes sound or decisions: it calls the same functions as the classic console (`window.__dj.ui`) and reads what the classic console shows, which keeps running hidden.
+
 ## The DJ pads
 Twenty-two pads the owner plays by hand over whatever is on. They work with every kind of music, light up while their sound plays (also when the AI DJ uses that sound itself), and can be played from the keyboard: the three letter rows, left to right, and the rest of the bottom row for the brass. A key does nothing while a text box is being typed in, or while the YouTube video itself has been clicked (click the console once to get the keys back).
 
@@ -188,6 +198,8 @@ Copy `.env.local.example` to `.env.local` and paste the Anthropic key. With a ke
 - `public/js/famous.js`  the YouTube player for famous songs, the opening and the song-to-song mix (`start`, `handover`), and the player controls the moves use (`steady`, `setLevel`, `setRate`, `seek`)
 - `public/js/moves.js`   the DJ moves on a famous song, the ways out of a song, the five styles and four DJ jobs, the DJ voice, and when the AI DJ uses the horn and the brass
 - `public/js/horns.js`   the air horn, trumpet, fanfare, baraat band and tutari, their echo, and hold-to-play
+- `public/js/console3d.js`  the 3D booth, its controls and the club lights (see "The 3D console")
+- `public/vendor/three/`, `public/fonts/`, `tools/make_font.py`  three.js (MIT), the 3D font (OFL) and how it was made
 - `public/js/app.js`     screen, the four kinds of music, song loading, planner calls
 - `public/js/famous-lists.js`  the checked YouTube playlists per DJ type (used by the page and the server)
 - `public/js/api.js`     the page's helper: the Mac server when it is there, otherwise the same work done in the page (website)
@@ -211,6 +223,9 @@ Copy `.env.local.example` to `.env.local` and paste the Anthropic key. With a ke
 - `AudioParam.value` read while a ramp is scheduled returns the value now, not the future one: keep the numbers a ramp starts from yourself (the trumpet's fall).
 - YouTube player, measured 5 Dec: `getVolume()` reports a new volume about 60 ms after `setVolume()` (read it later in tests); a jump with `seekTo` costs about 80 to 100 ms of silence, and the player reports BUFFERING for about 280 ms after it; `setPlaybackRate` takes effect at once (steps 0.25 to 2; not every video offers them, so check `getAvailablePlaybackRates`). A sound the DJ schedules for "beat b" is heard at the engine's time plus its output latency: `hands()` in `moves.js` adds it, so the fader moves line up with the AI's sounds.
 - Every move has its own volume in the sound engine (`engine.bus()`), so a move that is called off can silence all of its sounds at once (`engine.hush`). A fade that runs on its own (not awaited) must check that its move is still on before its last step, or it can change the volume after the mix has taken over.
+
+- 3D view: a remainder (`%`) of a negative number is negative in JavaScript. The letter wave used one and blew some letters up to 1.6 times their size, glowing white. Wrap it (`((x % 1) + 1) % 1`).
+- 3D view: when the console's beat lights steer the light show, keep the beat count going up (the bar number plus the light), not just 0 to 3, or the patterns that change every eight beats never change.
 
 ## Not built yet
 - AI-generated audio tracks with vocals (ElevenLabs Music, Stable Audio, Lyria): all paid per track.

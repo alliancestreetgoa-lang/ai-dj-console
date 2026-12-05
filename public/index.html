@@ -52,11 +52,13 @@
         <button class="btn" id="btn-play">▶ Play</button>
         <button class="btn ghost" id="btn-skip" disabled>Mix now ⏭</button>
         <button class="btn ghost" id="btn-rec" disabled>● Record</button>
+        <button class="btn ghost" id="btn-view" title="Switch between the 3D booth and the classic console">Classic view</button>
         <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.85"></label>
       </div>
     </div>
     <div class="quick" id="quick"><span>DJ type</span></div>
     <div class="banner" id="banner"><b id="banner-t">Choose a DJ type to start</b><div class="bar"><i id="banner-p"></i></div></div>
+    <div class="stage3d" id="stage3d"><canvas aria-label="3D DJ booth: two players, a mixer, a sampler with the DJ pads and moves, and a synth for the live instruments. Every control also works from the keyboard."></canvas><div class="tip3d" hidden></div><p class="hint3d">Click a pad, key or button · drag a knob up or down · drag the room to turn the view, double-click to reset</p></div>
     <div class="decks">
       <div class="deck" id="deck-A"></div>
       <div class="mixer">
@@ -86,6 +88,7 @@
 
 <footer>AI-generated music is made on this computer in real time. Famous songs are played by YouTube's embedded player and are not downloaded; by playing them you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> applies to the player. Free songs come from the Internet Archive netlabels collection under Creative Commons licences; each song's artist and licence is shown in the set list. Your own songs stay on this computer. Styles are inspired by how famous DJs play; this app is not connected to any of them.</footer>
 <div class="yt-box" id="yt-box" hidden><div id="yt-player"></div></div>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
