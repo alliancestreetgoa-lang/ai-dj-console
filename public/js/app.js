@@ -400,7 +400,8 @@ function djPaceText(style) {
   const B = moves.book !== 'auto' && moves.book !== 'off' && BOOKS[moves.book];
   const mmss = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`;
   if (!B || !B.secs) return `about ${paceText(PACE[style])} a song`;
-  return `${mmss(B.short ? B.short[1] : B.secs[0])} to ${mmss(B.secs[1])} min a song, like ${B.like}`;
+  const all = [B.secs, ...(B.mix || []).map((m) => m.slice(1))];
+  return `${mmss(Math.min(...all.map((x) => x[0])))} to ${mmss(Math.max(...all.map((x) => x[1])))} min a song, like ${B.like}`;
 }
 // A DJ move asked for by the listener (a button, or the keys 1 to 6).
 function djMove(id) {

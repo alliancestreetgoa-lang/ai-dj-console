@@ -55,13 +55,13 @@ The app may not change or analyse YouTube's sound, so the AI DJ works a famous s
 **Moves while a song plays** (the AI DJ chooses them; also buttons in the console, keys 1 to 6):
 | Move | What happens |
 |---|---|
-| Chop (1) | the fader is cut in and out on the beat for one bar; the song slams back in on the one with a boom |
+| Chop (1) | the fader is cut in and out on the beat for one bar; the song slams back in on the one with a boom. The DJ uses it sparingly: it runs on the DJ type's beat, not the song's own, which the app cannot hear |
 | Build & drop (2) | riser and a drum roll in the DJ type's own drum (snare, dhol, conga) over the song while it is eased down; half a beat of silence; the song back at full volume with a boom (and the type's drop sound: laser, 808, horn...). Early in a long song the DJ may use the silence to jump ahead, so the drop lands on a later part of the song |
 | Cut & fill (3) | the song is cut for a bar (half a bar at slow tempos) under a drum fill, back on the one |
-| Loop roll (4) | one beat of the song is played again and again (also half beats at slow tempos) under a riser, then the song runs on |
-| Reload (5) | 10 to 40 s into a song (at most every fourth song): rewind sound, the song starts again from the top |
+| Loop roll (4) | one beat of the song is played again and again (also half beats at slow tempos) under a riser, then the song runs on. The DJ does it at most twice an hour |
+| Reload (5) | 10 to 40 s into a song: rewind sound, the song starts again from the top. The DJ reloads by itself only in drum & bass (where the custom comes from), at most once an hour; the button works everywhere |
 | Beat break (6) | the song is cut, the AI's own beat plays alone in the DJ type's groove, a fill, the song is back |
-| DJ effect | a pad sound fired by the DJ itself: each DJ type has its own (hip-hop horn, scratch, siren, 808; Afro whistle; festival lasers...) |
+| DJ effect | a pad sound fired by the DJ itself: each DJ type has its own (hip-hop horn, scratch, siren, 808; Afro whistle; festival lasers...). Any one sound at most three times an hour (also the drop sound of build-ups); the boom and the riser are not counted. These effects are the app's own colour: no source shows the top five DJs using them |
 
 **Ways out of a song** (one is chosen at each mix, never the same twice in a row): the DJ type's own beat break (as before), a long blend (twice as long), a build-up whose drop is the next song, a quick cut (one bar of drums), a brake stop (speed 0.75, 0.5, 0.25 with a falling tone), a wind-up (speed 1.25, 1.5, 2 under a drum roll), a loop roll out, an echo out (the song pulses away), a spin-back. When the song is about to end, only ways that fit in the time left are chosen.
 
@@ -72,10 +72,10 @@ The app may not change or analyse YouTube's sound, so the AI DJ works a famous s
 | Hit after hit | David Guetta | 2:40 to 3:20 | smooth blends and build-ups into big drops, a few words on the mic |
 | Big drops | Martin Garrix | 2:00 to 3:00, and about one song in four cut after 1:00 to 1:30 | four-bar build-ups with an echo tail before the drop (the song pulses away in quarter beats), echo exits, drop swaps |
 | Long journey | Anyma | 2:30 to 3:10 | one song after another, almost nothing on top, slow build-ups, no voice |
-| Bass party | Alok | 2:10 to 2:40 | heavy drops (808), beat breaks, extra hits on top, "phones up" |
-| Party MC | Dimitri Vegas & Like Mike | 1:50 to 2:25 | a move about every 12 s, horns and sirens, crowd commands ("Who is ready to jump?", "One, two, three, jump!"), quick cuts and wind-ups |
+| Bass party | Alok | short bursts of 1:00 to 2:00, most songs 2:10 to 3:00, and about one in five a long sing-along of 4:00 to 5:30 | a countdown into the drop, heavy drops (808), beat breaks, "phones up" |
+| Party MC | Dimitri Vegas & Like Mike | 1:55 to 2:35, and about one in five cut after about a minute | crowd commands before the drops ("Who is ready to jump?", "One, two, three, jump!"), a move about every 16 s, horns and sirens, quick cuts and wind-ups |
 
-The times per song come from the DJs' measured festival sets (1001Tracklists cue times, Tomorrowland 2025 and 2026); the moves are the documented habits of each DJ where sources exist, and general DJ technique where they do not (the report says which). Each style (`BOOKS` in `moves.js`; the DJ types' own habits are `TYPE`) sets how often the DJ moves (`gap`), how long a song plays (`secs`, a range: every song gets a different time; kept as a share of the DJ type's pace, so "Quick hits" still shortens it and "Whole songs" still plays songs in full), the length of build-ups, which moves and ways out it prefers, its effects, its shouts, and how much the DJ voice is used.
+The times per song come from the DJs' measured festival sets (1001Tracklists cue times, Tomorrowland 2025 and 2026), and the limits on reloads, loop rolls and effect sounds from DJ technique sources (reload once a set, loop roll twice, any one sample three times); the moves are the documented habits of each DJ where sources exist, and general DJ technique where they do not (the report says which). Each style (`BOOKS` in `moves.js`; the DJ types' own habits are `TYPE`) sets how often the DJ moves (`gap`), how long a song plays (`secs`, a range: every song gets a different time; kept as a share of the DJ type's pace, so "Quick hits" still shortens it and "Whole songs" still plays songs in full), the length of build-ups, which moves and ways out it prefers, its effects, its shouts, and how much the DJ voice is used.
 
 **DJ voice** (options panel, on by default): short shouts and countdowns ("Three, two, one", "Hands up!", each style its own shouts) in the Mac's own built-in voice (speech synthesis, local voices only, never a network voice). Party MC uses it most, Long journey never.
 

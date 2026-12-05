@@ -61,21 +61,22 @@ export const WAYS = {
 // each is chosen against the others. shots: the pad sounds this kind of DJ fires. drop: the sound on top of the boom
 // when a build-up lands.
 const TYPE = {
-  house: { gap: 24, moves: { build: 3, cutfill: 2, roll: 2, shot: 1.5, chop: 1, brk: 1 }, ways: { classic: 4, long: 3, echo: 2, build: 1, rollout: 1, cut: 0.5, brake: 0.5 }, shots: ['sweep', 'boom'], drop: 'sweep' },
-  techno: { gap: 26, moves: { build: 3, roll: 3, cutfill: 1.5, shot: 1, chop: 1, brk: 1 }, ways: { long: 4, classic: 3, rollout: 2, echo: 1.5, build: 1, cut: 0.5, brake: 0.5 }, shots: ['sweep', 'boom'], drop: 'sweep' },
-  hiphop: { gap: 20, moves: { shot: 3, chop: 3, cutfill: 2.5, reload: 2, build: 1, roll: 1, brk: 1 }, ways: { cut: 3, classic: 3, spinback: 2, brake: 2, echo: 2, rollout: 1, build: 0.5 }, shots: ['horn', 'scratch', 'siren', 'drop808', 'hatroll'], drop: 'drop808' },
-  festival: { gap: 20, bars: 4, moves: { build: 4.5, chop: 2, shot: 2, roll: 2, cutfill: 1.5, brk: 0.5, reload: 0.5 }, ways: { classic: 4, windup: 2, cut: 2, rollout: 1, brake: 1, echo: 1, spinback: 1 }, shots: ['boom', 'laser', 'sweep', 'horn'], drop: 'laser' },
-  dnb: { gap: 20, moves: { reload: 3, shot: 2.5, build: 2, cutfill: 2, chop: 1, roll: 1, brk: 1 }, ways: { classic: 3, spinback: 3, cut: 2, build: 1, brake: 1, echo: 1, rollout: 1 }, shots: ['siren', 'horn', 'laser', 'scratch'], drop: 'siren' },
-  afro: { gap: 22, moves: { shot: 2.5, cutfill: 2.5, brk: 2, build: 1.5, reload: 1, chop: 1, roll: 1 }, ways: { classic: 4, long: 2, echo: 2, cut: 1, spinback: 1, brake: 1, rollout: 1 }, shots: ['whistle', 'horn', 'siren', 'boom'], drop: 'whistle' },
-  bollywood: { gap: 20, moves: { cutfill: 3, shot: 3, build: 2, chop: 2, brk: 2, reload: 1.5, roll: 1 }, ways: { classic: 4, cut: 3, spinback: 2, brake: 1.5, echo: 1, build: 1, windup: 1 }, shots: ['horn', 'whistle', 'siren', 'boom', 'scratch'], drop: 'horn' },
-  pop: { gap: 22, moves: { build: 3, cutfill: 2, chop: 2, shot: 2, roll: 1, brk: 1, reload: 0.5 }, ways: { classic: 3, cut: 2, build: 2, echo: 2, brake: 1, spinback: 1, windup: 1, rollout: 1 }, shots: ['horn', 'boom', 'sweep', 'laser', 'scratch'], drop: 'boom' },
+  house: { gap: 24, moves: { build: 3, cutfill: 2, roll: 2, shot: 1.5, chop: 0.5, brk: 1 }, ways: { classic: 4, long: 3, echo: 2, build: 1, rollout: 1, cut: 0.5, brake: 0.5 }, shots: ['sweep', 'boom'], drop: 'sweep' },
+  techno: { gap: 26, moves: { build: 3, roll: 3, cutfill: 1.5, shot: 1, chop: 0.5, brk: 1 }, ways: { long: 4, classic: 3, rollout: 2, echo: 1.5, build: 1, cut: 0.5, brake: 0.5 }, shots: ['sweep', 'boom'], drop: 'sweep' },
+  hiphop: { gap: 20, moves: { shot: 3, chop: 2, cutfill: 3, build: 1.5, roll: 1, brk: 1.5 }, ways: { cut: 3, classic: 3, spinback: 2, brake: 2, echo: 2, rollout: 1, build: 0.5 }, shots: ['horn', 'scratch', 'siren', 'drop808', 'hatroll'], drop: 'drop808' },
+  festival: { gap: 20, bars: 4, moves: { build: 4.5, chop: 1, shot: 2, roll: 2, cutfill: 1.5, brk: 0.5 }, ways: { classic: 4, windup: 2, cut: 2, rollout: 1, brake: 1, echo: 1, spinback: 1 }, shots: ['boom', 'laser', 'sweep', 'horn'], drop: 'laser' },
+  dnb: { gap: 20, moves: { reload: 3, shot: 2.5, build: 2, cutfill: 2, chop: 0.5, roll: 1, brk: 1 }, ways: { classic: 3, spinback: 3, cut: 2, build: 1, brake: 1, echo: 1, rollout: 1 }, shots: ['siren', 'horn', 'laser', 'scratch'], drop: 'siren' },
+  afro: { gap: 22, moves: { shot: 2.5, cutfill: 2.5, brk: 2.5, build: 1.5, chop: 0.5, roll: 1 }, ways: { classic: 4, long: 2, echo: 2, cut: 1, spinback: 1, brake: 1, rollout: 1 }, shots: ['whistle', 'horn', 'siren', 'boom'], drop: 'whistle' },
+  bollywood: { gap: 20, moves: { cutfill: 3, shot: 3, build: 2.5, chop: 1, brk: 2, roll: 1 }, ways: { classic: 4, cut: 3, spinback: 2, brake: 1.5, echo: 1, build: 1, windup: 1 }, shots: ['horn', 'whistle', 'siren', 'boom', 'scratch'], drop: 'horn' },
+  pop: { gap: 22, moves: { build: 3, cutfill: 2, chop: 1, shot: 2, roll: 1, brk: 1 }, ways: { classic: 3, cut: 2, build: 2, echo: 2, brake: 1, spinback: 1, windup: 1, rollout: 1 }, shots: ['horn', 'boom', 'sweep', 'laser', 'scratch'], drop: 'boom' },
 };
 
 // The ways of playing the listener can choose. Each is built from what one of the world's top five DJs is known for
 // (see reports/Top five DJs mixing techniques.md). A playbook overrides the DJ type's own habits:
 //   gap    seconds between two moves        secs  how long a song gets, in seconds (a range: every song differs),
 //   bars   length of a build-up, in bars          from the DJ's measured sets where they were found
-//                                           short [chance, from, to]: some songs are cut short instead (Garrix)
+//                                           mix   [[chance, from, to], ...]: other lengths some songs get instead
+//                                                 (Garrix: a quarter cut short; Alok: short bursts and long sing-alongs)
 //   voice  how often the DJ voice is used (0 to 1)
 export const BOOKS = {
   auto: { name: 'Auto', like: '', desc: 'the DJ type decides' },
@@ -84,17 +85,19 @@ export const BOOKS = {
   hits: { name: 'Hit after hit', like: 'David Guetta', desc: 'about 3 minutes a song, smooth blends, big drops, a few words on the mic', gap: 24, secs: [160, 200], bars: 2, voice: 0.25, moves: { build: 5, brk: 1.5, cutfill: 1, chop: 0.5, shot: 0.5 }, ways: { long: 3, classic: 3, build: 2, cut: 0.5 }, shots: ['boom', 'sweep'], drop: 'boom', shouts: ['Make some noise!', 'Put your hands up!', 'Everybody!'] },
   // Tomorrowland: about 2:20 a song (about 25 an hour, a quarter of them under 90 seconds), his own catalogue; drop swaps,
   // the next build-up started as the chorus ends, echo exits and an echo tail before the drop
-  drops: { name: 'Big drops', like: 'Martin Garrix', desc: 'quick changes, drop swaps, echo exits, an echo tail before the drop', gap: 18, secs: [120, 180], short: [0.24, 60, 90], bars: 4, voice: 0.1, echoTail: true, moves: { build: 5, cutfill: 1, chop: 1, shot: 1, brk: 0.5 }, ways: { build: 4, echo: 3, cut: 1, classic: 1 }, shots: ['sweep', 'boom', 'laser'], drop: 'laser' },
+  drops: { name: 'Big drops', like: 'Martin Garrix', desc: 'quick changes, drop swaps, echo exits, an echo tail before the drop', gap: 18, secs: [120, 180], mix: [[0.24, 60, 90]], bars: 4, voice: 0.1, echoTail: true, moves: { build: 5, cutfill: 1, chop: 0.5, shot: 1, brk: 0.5 }, ways: { build: 4, echo: 3, cut: 1, classic: 1 }, shots: ['sweep', 'boom', 'laser'], drop: 'laser' },
   // Tomorrowland 2025: 22 songs in an hour (about 2:48 each), one after another with almost nothing on top; no microphone
   journey: { name: 'Long journey', like: 'Anyma', desc: 'one song after another, almost nothing on top, slow tension', gap: 46, secs: [150, 190], bars: 4, voice: 0, moves: { build: 3, brk: 1, cutfill: 0.5 }, ways: { classic: 4, cut: 2, long: 1 } },
   // Tomorrowland 2025: 22 to 24 songs an hour (about 2:20 to 2:34 each) with 12 to 15 hooks laid on top; lights off and phone torches
-  bass: { name: 'Bass party', like: 'Alok', desc: 'his own songs in special versions, extra hooks, heavy drops', gap: 18, secs: [130, 160], bars: 2, voice: 0.3, moves: { build: 3, shot: 2.5, brk: 2, chop: 1.5, cutfill: 2, roll: 0.5 }, ways: { build: 3, classic: 3, cut: 2, brake: 1, echo: 1 }, shots: ['drop808', 'boom', 'horn'], drop: 'drop808', shouts: ['Phones up!', 'Lights off, phones up!', 'Make some noise!'] },
+  bass: { name: 'Bass party', like: 'Alok', desc: 'long sing-alongs between short bursts, a countdown into the drop, phones up', gap: 18, secs: [130, 180], mix: [[0.35, 60, 120], [0.2, 240, 330]], bars: 2, voice: 0.3, moves: { build: 3.5, shot: 2, brk: 2, chop: 0.75, cutfill: 2, roll: 0.5 }, ways: { build: 3, classic: 3, cut: 2, brake: 1, echo: 1 }, shots: ['drop808', 'boom', 'horn'], drop: 'drop808', shouts: ['Phones up!', 'Lights off, phones up!', 'Make some noise!'] },
   // Tomorrowland 2025: 34 songs in 78 minutes (about 2:08 each) and 29 layers on top, the most of the five; hard switches
   // on the drop; crowd commands built into the set ("Who is ready to jump", "1, 2, 3, jump", a countdown)
-  mc: { name: 'Party MC', like: 'Dimitri Vegas & Like Mike', desc: 'crowd commands, horns, switches on the drop, a layer every minute', gap: 12, secs: [110, 145], bars: 2, voice: 0.9, moves: { build: 4, shot: 4, chop: 2, cutfill: 2, reload: 1, brk: 1, roll: 0.5 }, ways: { build: 3, cut: 3, windup: 2, spinback: 1, brake: 1 }, shots: ['horn', 'siren', 'laser', 'boom', 'whistle'], drop: 'horn', shouts: ['Who is ready to jump?', 'One, two, three, jump!', 'Jump!', 'Hands up!', 'Make some noise!'] },
+  mc: { name: 'Party MC', like: 'Dimitri Vegas & Like Mike', desc: 'crowd commands before every drop, horns, quick switches', gap: 16, secs: [115, 155], mix: [[0.2, 55, 75]], bars: 2, voice: 0.9, moves: { build: 5, shot: 3, chop: 1, cutfill: 2, brk: 1, roll: 0.5 }, ways: { build: 3, cut: 3, windup: 2, spinback: 1, brake: 1 }, shots: ['horn', 'siren', 'laser', 'boom', 'whistle'], drop: 'horn', shouts: ['Who is ready to jump?', 'One, two, three, jump!', 'Jump!', 'Hands up!', 'Make some noise!'] },
 };
 
 // Fader chops: one bar in sixteen steps. x: the song is heard. Every pattern ends in silence, so the song slams back in.
+// How often a trick may come back in one hour (the research: reload once a set, loop roll twice, a sound three times).
+const LIMIT = { reload: 1, roll: 2, sample: 3 };
 const CHOPS = ['xx..xx..xx..xx..', 'xx.xx.xx.xx.x...', 'xxx...xx..x.x...', 'x.x.xx..x.x.xx..'];
 
 // What the DJ voice says.
@@ -124,12 +127,34 @@ export class Moves {
     this.last = '';
     this.lastWay = '';
     this.lastShot = '';
-    this.sinceReload = 9; // songs since the last reload
+    this.used = []; // what the DJ used in the last hour: { k, at } (k: 'reload', 'roll' or 'sample:<name>')
     this.song = null; // notes on the song on air: { c, n, reloaded, jumped }
     this.seed = (Date.now() % 90000) + 5000;
     try {
       if (window.speechSynthesis) window.speechSynthesis.getVoices();
     } catch {}
+  }
+
+  // How often something was used in the last hour. The research behind this: top DJs ration their tricks, since
+  // every trick wears out with repetition. A reload at most once a set, a loop roll twice, any one sound three times.
+  count(k) {
+    const now = performance.now();
+    this.used = this.used.filter((u) => now - u.at < 3600e3);
+    return this.used.filter((u) => u.k === k).length;
+  }
+  note(k) {
+    this.used.push({ k, at: performance.now() });
+  }
+  // A recognisable sound (horn, siren, laser...) at most three times an hour. The generic boom is not counted, nor the
+  // riser, which belongs to the build-up itself.
+  fresh(name) {
+    return name === 'boom' || this.count('sample:' + name) < LIMIT.sample;
+  }
+  // Takes a sound for a move if it is still fresh, and says whether it may be played.
+  sample(name) {
+    if (!name || !this.fresh(name)) return false;
+    if (name !== 'boom') this.note('sample:' + name);
+    return true;
   }
 
   // The habits in force: the DJ type's own, with a playbook's on top.
@@ -156,7 +181,14 @@ export class Moves {
     if (this.book === 'off') return 1;
     const B = this.book !== 'auto' && BOOKS[this.book];
     if (B && B.secs) {
-      const [lo, hi] = B.short && Math.random() < B.short[0] ? B.short.slice(1) : B.secs;
+      let [lo, hi] = B.secs;
+      let r = Math.random();
+      for (const [chance, a, b] of B.mix || []) {
+        if ((r -= chance) < 0) {
+          [lo, hi] = [a, b];
+          break;
+        }
+      }
       return Math.round((between(lo, hi) / Math.max(30, this.typePace())) * 100) / 100;
     }
     return Math.round(between(0.8, 1.2) * 100) / 100;
@@ -176,7 +208,6 @@ export class Moves {
     const now = performance.now();
     if (!this.song || this.song.c !== c) {
       this.song = { c, n: 0, reloaded: false, jumped: false };
-      this.sinceReload++;
       this.nextAt = now + between(8000, 13000);
     }
     if (this.book === 'off' || this.on || now < this.nextAt || !f.steady()) return;
@@ -186,10 +217,11 @@ export class Moves {
     const R = this.rules();
     const kind = draw(R.moves, (k) => {
       if (k === this.last) return false;
-      if (k === 'reload') return v.time >= 10 && v.time <= 40 && !this.song.reloaded && this.sinceReload >= 4;
+      if (k === 'reload') return v.time >= 10 && v.time <= 40 && !this.song.reloaded && this.count('reload') < LIMIT.reload;
       if (k === 'brk') return v.time >= 20 && room >= 22;
       if (k === 'build') return room >= 12 + R.bars * 2.5;
-      if (k === 'roll') return room >= 18;
+      if (k === 'roll') return room >= 18 && this.count('roll') < LIMIT.roll;
+      if (k === 'shot') return R.shots.some((x) => this.fresh(x));
       return true;
     });
     if (kind) this.do(kind, true);
@@ -320,7 +352,7 @@ export class Moves {
     this.show(h, m, beats, jump ? 'a build-up, and the drop lands on a later part of the song' : tail ? 'a build-up with an echo tail, and the drop' : '');
     this.engine.build(h.t0, beats * 4, h.sd, h.drum, gap * 4, h.bus);
     h.shot('boom', beats);
-    if (R.drop && R.drop !== 'boom') h.shot(R.drop, beats);
+    if (R.drop && R.drop !== 'boom' && this.sample(R.drop)) h.shot(R.drop, beats); // the build-up has its own boom
     if (beats >= 8 && Math.random() < R.voice) SAY.count.forEach((word, i) => this.say(word, h.page(beats - 3 + i), h));
     else if (Math.random() < R.voice * 0.5) this.say(pick(R.shouts), h.page(beats - 2), h); // a shout into the drop
     if (!(await h.ramp(1, 0.55, 0, beats - gap - tail))) return;
@@ -359,6 +391,7 @@ export class Moves {
   // enough for the player), under a riser; the song then runs on from where it was.
   async roll(h, m) {
     const f = this.fam;
+    this.note('roll');
     const halves = h.beat / 2 >= 0.28;
     this.show(h, m, 6);
     this.engine.lift(h.t0, 6 * h.beat, h.bus);
@@ -380,7 +413,7 @@ export class Moves {
     this.show(h, m, beats);
     h.shot('rewind', 0);
     h.shot('boom', beats);
-    if (R.drop === 'horn' || R.shots.includes('horn')) h.shot('horn', beats);
+    if ((R.drop === 'horn' || R.shots.includes('horn')) && this.sample('horn')) h.shot('horn', beats);
     if (Math.random() < R.voice) this.say(pick(SAY.reload), h.page(0), h);
     m.spin = true;
     if (!(await h.ramp(1, 0, 0, 0.4))) return;
@@ -389,7 +422,7 @@ export class Moves {
     f.seek(0);
     m.spin = false;
     if (this.song) this.song.reloaded = true;
-    this.sinceReload = 0;
+    this.note('reload');
     if (!(await h.until(beats))) return;
     f.setLevel(1);
   }
@@ -415,8 +448,11 @@ export class Moves {
 
   // 7. A pad sound the DJ fires itself over the song.
   async shot(h, m, R) {
-    const name = pick(R.shots.filter((x) => x !== this.lastShot).length ? R.shots.filter((x) => x !== this.lastShot) : R.shots);
+    const fresh = R.shots.filter((x) => this.fresh(x)); // any one sound at most three times an hour (the boom always)
+    const names = fresh.filter((x) => x !== this.lastShot).length ? fresh.filter((x) => x !== this.lastShot) : fresh.length ? fresh : R.shots;
+    const name = pick(names);
     this.lastShot = name;
+    this.sample(name);
     this.show(h, m, 3, PAD_TEXT[name] || name);
     h.shot(name, 0);
     if (Math.random() < R.voice * (name === 'horn' || name === 'siren' ? 1 : 0.5)) this.say(pick(R.shouts), h.page(name === 'horn' ? 3 : 1), h);
