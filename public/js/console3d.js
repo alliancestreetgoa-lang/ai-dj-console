@@ -19,6 +19,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const PX = 2400; // pixels per metre on the printed top plates
+const BEVEL = 0.004; // rounded edge on the unit bodies, in metres
 const ROW_COLOR = ['#ff4d6d', '#8a6bff', '#ff5a3c', '#e8c26a'];
 const MOVE_COLOR = '#2ff0b4';
 const HY_COLOR = '#ffb020';
@@ -34,7 +35,7 @@ export async function create(o) {
   // ---------- renderer, scene, camera ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -53,11 +54,12 @@ export async function create(o) {
 
   // quality: pixel ratio, bloom and shadows step down if the computer cannot keep up
   const small = Math.min(innerWidth, innerHeight) < 700;
-  let dpr = Math.min(devicePixelRatio || 1, small ? 1 : 1.5);
+  let dpr = Math.min(devicePixelRatio || 1, small ? 1 : 2);
   let bloomOn = !small;
-  const composer = new EffectComposer(renderer);
+  // a multisampled target, so edges stay smooth after the glow pass (the plain composer has no anti-aliasing)
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.38, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.28, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -90,6 +92,68 @@ export async function create(o) {
     c.height = Math.round(h);
     return c;
   };
+  // fine finish: brushed-metal grain (lines along x), a knurled grip for knob sides, a soft shadow under each unit
+  const brushC = mkCanvas(1024, 1024);
+  {
+    const x = brushC.getContext('2d');
+    x.fillStyle = '#808080';
+    x.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 5200; i++) {
+      const v = 100 + Math.random() * 60;
+      x.fillStyle = `rgba(${v},${v},${v},${0.06 + Math.random() * 0.14})`;
+      x.fillRect(Math.random() * 1024 - 200, Math.random() * 1024, 120 + Math.random() * 700, 1);
+    }
+  }
+  const brushTex = (w, d) => {
+    const t = new THREE.CanvasTexture(brushC);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(w / 0.3, d / 0.3);
+    t.anisotropy = maxAniso;
+    disposeList.push(t);
+    return t;
+  };
+  const knurlC = mkCanvas(256, 8);
+  {
+    const x = knurlC.getContext('2d');
+    for (let i = 0; i < 256; i++) {
+      const v = i % 4 < 2 ? 200 : 60;
+      x.fillStyle = `rgb(${v},${v},${v})`;
+      x.fillRect(i, 0, 1, 8);
+    }
+  }
+  const knurlT = new THREE.CanvasTexture(knurlC);
+  knurlT.anisotropy = maxAniso;
+  disposeList.push(knurlT);
+  const knurlMat = new THREE.MeshStandardMaterial({ color: 0x1b1c20, metalness: 0.05, roughness: 0.7, bumpMap: knurlT, bumpScale: 2.5 });
+  const shadowC = mkCanvas(256, 256);
+  {
+    const x = shadowC.getContext('2d');
+    x.shadowColor = 'rgba(0,0,0,1)';
+    x.shadowBlur = 34;
+    x.fillStyle = 'rgba(0,0,0,.92)';
+    x.fillRect(44, 44, 168, 168);
+  }
+  const shadowT = new THREE.CanvasTexture(shadowC);
+  disposeList.push(shadowT);
+  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, depthWrite: false, color: 0x000000, opacity: 0.85 });
+  // a soft dark patch on the table under a unit, so the gear sits on the table instead of floating
+  const contactShadow = (parent, w, d) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.32, d * 1.32), shadowMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.0008;
+    m.renderOrder = -1;
+    parent.add(m);
+  };
+  // a rounded key or pad: its printing goes on the top face only, the sides take a plain spot of the same texture
+  const printedTop = (geo, u, v) => {
+    const n = geo.attributes.normal, uv = geo.attributes.uv;
+    for (let i = 0; i < n.count; i++) if (n.getY(i) < 0.6) uv.setXY(i, u, v);
+    uv.needsUpdate = true;
+    return geo;
+  };
+  const screwGeo = new THREE.CylinderGeometry(0.0026, 0.0026, 0.0012, 20);
+  const screwSlot = new THREE.BoxGeometry(0.0034, 0.0004, 0.0006);
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xa8adb6, metalness: 1, roughness: 0.32 });
 
   // ---------- building blocks ----------
   // a unit's body: a wedge, lower at the front (towards the DJ) like the real players and mixers
@@ -108,9 +172,9 @@ export async function create(o) {
     s.quadraticCurveTo(f, hF, f, hF - r);
     s.lineTo(f, r);
     s.quadraticCurveTo(f, 0, f + r, 0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: w - 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 3, curveSegments: 6 });
+    const g = new THREE.ExtrudeGeometry(s, { depth: w - 2 * BEVEL, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelSegments: 4, curveSegments: 8 });
     g.rotateY(Math.PI / 2); // extrusion along +x; shape x (s) becomes -z
-    g.translate(-(w - 0.008) / 2, 0, 0);
+    g.translate(-(w - 2 * BEVEL) / 2, 0, 0);
     const m = new THREE.Mesh(g, mats.body);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -119,7 +183,8 @@ export async function create(o) {
   // the top surface of a unit, as a group: x to the right, z towards the DJ, y up out of the surface
   function topOf(unit, d, hF, hB) {
     const g = new THREE.Group();
-    g.position.set(0, (hF + hB) / 2, 0);
+    // the body's rounded bevel adds BEVEL above the drawn outline: the face plate sits on that surface, not inside it
+    g.position.set(0, (hF + hB) / 2 + BEVEL / Math.cos(Math.atan2(hB - hF, d)), 0);
     g.rotation.x = Math.atan2(hB - hF, d);
     unit.add(g);
     return g;
@@ -129,8 +194,8 @@ export async function create(o) {
     const c = mkCanvas(w * PX, d * PX);
     const x = c.getContext('2d');
     const gr = x.createLinearGradient(0, 0, 0, c.height);
-    gr.addColorStop(0, '#1d2025');
-    gr.addColorStop(1, '#14161a');
+    gr.addColorStop(0, '#16181c');
+    gr.addColorStop(1, '#0e0f12');
     x.fillStyle = gr;
     x.fillRect(0, 0, c.width, c.height);
     for (let i = 0; i < c.height; i += 2) {
@@ -139,27 +204,54 @@ export async function create(o) {
     }
     const X = (m) => (m + w / 2) * PX;
     const Z = (m) => (m + d / 2) * PX;
-    x.fillStyle = '#c9ced8';
-    x.strokeStyle = 'rgba(201,206,216,.55)';
+    x.fillStyle = '#dfe3ea';
+    x.strokeStyle = 'rgba(223,227,234,.6)';
     x.textAlign = 'center';
     x.textBaseline = 'middle';
+    // a thin printed border inside the edge, like the real face plates
+    x.save();
+    x.strokeStyle = 'rgba(210,215,225,.16)';
+    x.lineWidth = 2;
+    x.strokeRect(0.007 * PX, 0.007 * PX, c.width - 0.014 * PX, c.height - 0.014 * PX);
+    x.restore();
     draw(x, X, Z);
     const t = tex(c);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.004, d - 0.004), new THREE.MeshStandardMaterial({ map: t, metalness: 0.45, roughness: 0.5 }));
+    const br = brushTex(w, d);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w - 0.004, d - 0.004),
+      new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.55, roughness: 0.62, roughnessMap: br, bumpMap: br, bumpScale: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.35 })
+    );
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.0006;
     m.receiveShadow = true;
     top.add(m);
+    // brushed aluminium trim along the four edges of the face plate
+    const tw = 0.0035, th = 0.0018;
+    for (const [px, pz, sx, sz] of [[0, -d / 2 + tw / 2, w, tw], [0, d / 2 - tw / 2, w, tw], [-w / 2 + tw / 2, 0, tw, d], [w / 2 - tw / 2, 0, tw, d]]) {
+      const e = new THREE.Mesh(new RoundedBoxGeometry(sx, th, sz, 1, 0.0008), trimMat);
+      e.position.set(px, th / 2, pz);
+      top.add(e);
+    }
+    // four screws in the corners
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const sc = new THREE.Mesh(screwGeo, mats.chrome);
+      sc.position.set(sx * (w / 2 - 0.011), 0.0009, sz * (d / 2 - 0.011));
+      const sl = new THREE.Mesh(screwSlot, mats.slot);
+      sl.position.y = 0.0006;
+      sl.rotation.y = Math.random() * Math.PI;
+      sc.add(sl);
+      top.add(sc);
+    }
     return m;
   }
-  const label = (x, text, px, py, size = 22, weight = 600, color = '#c9ced8') => {
+  const label = (x, text, px, py, size = 22, weight = 600, color = '#dfe3ea') => {
     x.font = `${weight} ${size}px "Helvetica Neue", Arial, sans-serif`;
     x.fillStyle = color;
     x.fillText(text, px, py);
   };
   // a rubber pad with its name printed on it, lit from inside
   function pad(top, px, pz, w, d, color, name, key, ctl) {
-    const c = mkCanvas(192, Math.round((192 * d) / w));
+    const c = mkCanvas(256, Math.round((256 * d) / w));
     const x = c.getContext('2d');
     x.fillStyle = color;
     x.fillRect(0, 0, c.width, c.height);
@@ -175,18 +267,21 @@ export async function create(o) {
     x.shadowBlur = 4;
     const words = String(name).split(' ');
     const lines = words.length > 1 && name.length > 9 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [name];
-    const fs = name.length > 11 ? 26 : 30;
+    const fs = name.length > 11 ? 34 : 40;
     x.font = `700 ${fs}px "Helvetica Neue", Arial, sans-serif`;
-    lines.forEach((ln, i) => x.fillText(ln, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * (fs + 2)));
+    lines.forEach((ln, i) => x.fillText(ln, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * (fs + 3)));
     if (key) {
-      x.font = '700 22px ui-monospace, Menlo, monospace';
+      x.font = '700 28px ui-monospace, Menlo, monospace';
       x.textAlign = 'right';
       x.fillStyle = 'rgba(255,255,255,.75)';
-      x.fillText(key, c.width - 12, 18);
+      x.fillText(key, c.width - 16, 24);
     }
     const t = tex(c);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x5a5a5a, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.16, roughness: 0.72, metalness: 0 });
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, 0.011, d, 2, 0.0035), mat);
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0x5a5a5a, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2, roughness: 0.62, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: 0.4, sheenRoughness: 0.6 });
+    const m = new THREE.Mesh(printedTop(new RoundedBoxGeometry(w, 0.011, d, 4, 0.0042), 0.5, 0.06), mat);
+    const well = new THREE.Mesh(new RoundedBoxGeometry(w + 0.005, 0.0016, d + 0.005, 2, 0.0025), mats.slot);
+    well.position.set(px, 0.0008, pz);
+    top.add(well);
     m.position.set(px, 0.0055, pz);
     m.castShadow = true;
     m.userData.ctl = ctl;
@@ -198,12 +293,12 @@ export async function create(o) {
   function knob(top, px, pz, r, ctl, capColor) {
     const g = new THREE.Group();
     g.position.set(px, 0, pz);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.18, r * 1.22, 0.003, 32), mats.rubber);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.18, r * 1.24, 0.003, 48), mats.rubber);
     skirt.position.y = 0.0015;
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 0.016, 24), mats.rubber);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 0.016, 48), [knurlMat, mats.rubber, mats.rubber]);
     body.position.y = 0.011;
     body.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.86, 0.0025, 32), capColor ? new THREE.MeshStandardMaterial({ color: capColor, metalness: 0.6, roughness: 0.35 }) : mats.cap);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.86, 0.0025, 48), capColor ? new THREE.MeshStandardMaterial({ color: capColor, metalness: 0.6, roughness: 0.35 }) : mats.cap);
     cap.position.y = 0.0195;
     const ind = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0012, r * 0.85), mats.white);
     ind.position.set(0, 0.0212, -r * 0.42);
@@ -221,7 +316,10 @@ export async function create(o) {
     const slotM = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? len + 0.012 : 0.004, 0.0008, horizontal ? 0.004 : len + 0.012), mats.slot);
     slotM.position.set(px, 0.0006, pz);
     top.add(slotM);
-    const capM = new THREE.Mesh(new RoundedBoxGeometry(horizontal ? 0.018 : 0.013, 0.012, horizontal ? 0.013 : 0.018, 2, 0.002), mats.fader);
+    const lip = new THREE.Mesh(new RoundedBoxGeometry(horizontal ? len + 0.017 : 0.0075, 0.0006, horizontal ? 0.0075 : len + 0.017, 1, 0.0003), trimMat);
+    lip.position.set(px, 0.0003, pz);
+    top.add(lip);
+    const capM = new THREE.Mesh(new RoundedBoxGeometry(horizontal ? 0.018 : 0.013, 0.012, horizontal ? 0.013 : 0.018, 3, 0.0028), mats.fader);
     capM.castShadow = true;
     const line = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 0.0015 : 0.011, 0.0008, horizontal ? 0.011 : 0.0015), mats.white);
     line.position.y = 0.0062;
@@ -300,6 +398,10 @@ export async function create(o) {
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.0022;
     g.add(m);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.008, h + 0.008), new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.12, depthWrite: false }));
+    glass.rotation.x = -Math.PI / 2;
+    glass.position.y = 0.0026;
+    g.add(glass);
     top.add(g);
     return { c, x: c.getContext('2d'), t };
   }
@@ -311,6 +413,9 @@ export async function create(o) {
   table.position.set(0, -0.025, 0.02);
   table.receiveShadow = true;
   booth.add(table);
+  const edge = new THREE.Mesh(new RoundedBoxGeometry(2.25, 0.012, 0.012, 2, 0.004), trimMat);
+  edge.position.set(0, -0.006, 0.392);
+  booth.add(edge);
   const front = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.92, 0.66), new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: 0.4, roughness: 0.6 }));
   front.position.set(0, -0.5, 0.02);
   booth.add(front);
@@ -330,12 +435,13 @@ export async function create(o) {
     unit.position.set(n === 'A' ? -0.385 : 0.385, 0, 0);
     booth.add(unit);
     unit.add(unitBody(PW, PD, PHF, PHB));
+    contactShadow(unit, PW, PD);
     const top = topOf(unit, PD, PHF, PHB);
     plate(top, PW, PD, (x, X, Z) => {
-      label(x, 'DECK ' + n, X(-0.118), Z(0.212), 34, 800, '#ffffff');
+      label(x, 'DECK ' + n, X(0.098), Z(0.206), 30, 800, '#ffffff');
       label(x, 'HOT CUE', X(0), Z(-0.069), 18);
-      label(x, 'PLAY / STOP', X(-0.128), Z(0.214 - 0.0), 15);
-      label(x, 'CUE · MIX NOW', X(-0.128), Z(0.112), 15);
+      label(x, 'PLAY / STOP', X(-0.128), Z(0.1615), 11, 700);
+      label(x, 'MIX NOW', X(-0.128), Z(0.1115), 11, 700);
       label(x, 'TEMPO', X(0.143), Z(0.006), 16);
       label(x, 'LOOP', X(-0.143), Z(-0.042), 15);
       label(x, 'BEAT JUMP', X(0.12), Z(-0.042), 15);
@@ -398,8 +504,8 @@ export async function create(o) {
     jog.add(base, ring, platter, ledRing);
     platter.userData.ctl = { kind: 'jog', deck: n, label: `Deck ${n} jog wheel: it turns with the song` };
     pickables.push(platter);
-    const play = button(top, -0.128, 0.19, 0.036, '#2bff7a', { kind: 'play', label: 'Play / Stop the set' });
-    const cue = button(top, -0.128, 0.138, 0.036, '#ff9a1a', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
+    const play = button(top, -0.128, 0.187, 0.032, '#2bff7a', { kind: 'play', label: 'Play / Stop the set' });
+    const cue = button(top, -0.128, 0.134, 0.032, '#ff9a1a', { kind: 'mix', label: 'Mix now: the AI DJ mixes into the next song' });
     const tempo = fader(top, 0.143, 0.1, 0.13, false, { kind: 'tempo', label: 'Tempo: shows the speed the AI DJ has set' });
     for (let i = 0; i < 4; i++) button(top, i < 2 ? -0.152 + i * 0.022 : 0.11 + (i - 2) * 0.022, -0.025, 0.017, '#4da3ff', null, false);
     decks[n] = { unit, top, scr, cues, platter, disp, dispT, ledRing, play, cue, tempo, key: '' };
@@ -410,6 +516,7 @@ export async function create(o) {
   const mixer = new THREE.Group();
   booth.add(mixer);
   mixer.add(unitBody(MW, MD, MHF, MHB));
+  contactShadow(mixer, MW, MD);
   const mtop = topOf(mixer, MD, MHF, MHB);
   const CHX = [-0.0825, -0.0275, 0.0275, 0.0825];
   const CH_NAME = ['DECK A', 'DECK B', 'AI BEAT', 'HYBRID'];
@@ -464,6 +571,7 @@ export async function create(o) {
   sampler.position.set(-0.8, 0, 0.06);
   booth.add(sampler);
   sampler.add(unitBody(SW, SD, SHF, SHB));
+  contactShadow(sampler, SW, SD);
   const stop = topOf(sampler, SD, SHF, SHB);
   const PITCH = 0.056;
   const colX = (i) => (i - 2.5) * PITCH;
@@ -506,6 +614,7 @@ export async function create(o) {
   synth.position.set(0.81, 0, 0.1);
   booth.add(synth);
   synth.add(unitBody(YW, YD, YHF, YHB));
+  contactShadow(synth, YW, YD);
   const ytop = topOf(synth, YD, YHF, YHB);
   plate(ytop, YW, YD, (x, X, Z) => {
     label(x, 'HYBRID', X(-0.168), Z(-0.112), 22, 800, '#fff');
@@ -535,7 +644,7 @@ export async function create(o) {
     x.textAlign = 'center';
     x.fillText(lab, 32, 172);
     const t = tex(c);
-    const m = new THREE.Mesh(new RoundedBoxGeometry(KW, 0.014, 0.085, 2, 0.002), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0, emissive: new THREE.Color(HY_COLOR), emissiveIntensity: 0 }));
+    const m = new THREE.Mesh(printedTop(new RoundedBoxGeometry(KW, 0.014, 0.085, 3, 0.0025), 0.5, 0.97), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, emissive: new THREE.Color(HY_COLOR), emissiveIntensity: 0 }));
     m.position.set(kx + KW / 2 - 0.0, 0.007, 0.07);
     m.castShadow = true;
     m.userData.ctl = { kind: 'note', n: i, label: `Note ${i + 1} (key ${lab})` };
@@ -1176,14 +1285,14 @@ export async function create(o) {
       const isHit = el && el.classList.contains('hit');
       const isWait = el && el.classList.contains('wait');
       if (isHit) m.userData.down = Math.max(m.userData.down || 0, now - 20);
-      m.material.emissiveIntensity = isHit ? 2.6 : isWait ? (Math.sin(t * 30) > 0 ? 2 : 0.2) : isLit ? 1.5 : 0.16;
+      m.material.emissiveIntensity = isHit ? 2.6 : isWait ? (Math.sin(t * 30) > 0 ? 2 : 0.2) : isLit ? 1.5 : 0.2;
       m.position.y = m.userData.baseY - pressDepth(m) - (isLit ? 0.0015 : 0);
     }
     for (const id in moveMeshes) {
       const m = moveMeshes[id];
       const el = $('#mv-' + id);
       if (el && el.classList.contains('hit')) m.userData.down = now - 20;
-      m.material.emissiveIntensity = el && el.classList.contains('lit') ? 1.6 : el && el.classList.contains('hit') ? 2.4 : 0.16;
+      m.material.emissiveIntensity = el && el.classList.contains('lit') ? 1.6 : el && el.classList.contains('hit') ? 2.4 : 0.2;
       m.position.y = m.userData.baseY - pressDepth(m);
     }
     const hy = engine.hy || {};
