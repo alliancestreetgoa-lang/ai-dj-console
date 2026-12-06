@@ -965,7 +965,10 @@ function renderCards() {
     card.dataset.id = id;
     card.style.setProperty('--a', S.color);
     card.style.setProperty('--b', S.color2);
-    card.innerHTML = `<span class="role">${esc(S.title)}</span><h3>${esc(S.name)}</h3><p>${esc(S.tagline)}</p>
+    const artworkIndex = STYLE_ORDER.indexOf(id);
+    card.style.setProperty('--art-x', `${(artworkIndex % 3) * 50}%`);
+    card.style.setProperty('--art-y', `${Math.floor(artworkIndex / 3) * 25}%`);
+    card.innerHTML = `<span class="card-artwork" aria-hidden="true"></span><span class="role">${esc(S.title)}</span><h3>${esc(S.name)}</h3><p>${esc(S.tagline)}</p>
       <div class="bpmtxt"><span>TEMPO</span><b>${S.bpm[0]}–${S.bpm[1]} BPM</b></div><div class="bpmbar"><i style="left:${lo}%;width:${w}%"></i></div>
       ${grid(v.kick, 'k')}${grid(v.snare, 's')}${grid(v.hat.map((x, i) => (x > 0.15 || v.ohat.includes(i) ? i : -1)), 'h')}
       <div class="legends">In the style of ${S.famous.slice(0, 3).map((f) => esc(f.name)).join(', ')}</div>
@@ -1545,3 +1548,4 @@ theme(STYLES.techno);
 setButtons();
 checkAi();
 requestAnimationFrame(frame);
+
