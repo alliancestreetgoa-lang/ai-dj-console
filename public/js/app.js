@@ -944,8 +944,10 @@ function pickParty(P) {
 }
 function renderParties() {
   const box = $('#goa');
-  GOA.forEach((P) => {
-    const chip = el('button', 'chip', `${esc(P.name)}<small>${esc(P.desc)} · ${esc(STYLES[P.style].name)}, ${esc(ATMOS[P.atmos].name)}</small>`);
+  GOA.forEach((P, index) => {
+    const chip = el('button', 'chip party-card', `<span class="party-artwork" aria-hidden="true"></span><span class="party-copy"><b>${esc(P.name)}</b><small>${esc(P.desc)} · ${esc(STYLES[P.style].name)}, ${esc(ATMOS[P.atmos].name)}</small></span>`);
+    chip.style.setProperty('--party-x', `${(index % 3) * 50}%`);
+    chip.style.setProperty('--party-y', `${Math.floor(index / 3) * 50}%`);
     chip.type = 'button';
     chip.dataset.id = P.id;
     chip.style.setProperty('--c1', STYLES[P.style].color);

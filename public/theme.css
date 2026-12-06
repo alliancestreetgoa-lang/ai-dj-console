@@ -90,8 +90,26 @@ footer{max-width:1440px;padding:0 4% 36px;border:0;color:var(--secondary)}.foote
 @media(max-width:560px){.top{padding:12px 18px 0;min-height:0}.brand b{font-size:16px}.brand-sub{font-size:8px}.live-dot{display:none}.pills{gap:4px}#pill-ai{display:none}.pill{font-size:9px;max-width:150px}.nav{gap:0;justify-content:space-between;margin-top:10px;height:39px}.nav a{font-size:10px}.hero{padding-top:28px}.hero-copy{grid-template-columns:1fr;margin-bottom:28px;gap:28px}.hero-intro h1{font-size:66px}.hero .sub{max-width:310px}.eyebrow{font-size:9px}.session-card{min-height:225px}.record-art{width:235px;height:235px;right:-12px;top:5px}.session-bottom{padding-top:63px}.session-bottom span{font-size:14px}.session-bottom p{font-size:11px}.stats{padding:12px 0;margin-top:8px}.stats li{flex-direction:row;gap:8px;align-items:center}.stats b{font-size:16px}.stats span{font-size:8px}.block{margin-top:40px}.section-heading{padding-top:24px}.section-heading h2{font-size:29px}.section-heading p:not(.section-kicker){font-size:12px}.goa-label>span{display:block;margin-left:0;margin-top:5px}.cards{grid-template-columns:1fr}.card{padding:20px}.card p{min-height:0;max-width:none}.card .legends{min-height:0}.card .role{font-size:9px}.card h3{font-size:28px}.card .go{margin-top:6px}#source{gap:8px}#source>.chip{padding:40px 12px 14px;font-size:12px;min-height:165px}#source>.chip:before{left:12px}#source>.chip small{font-size:10px}.opts{padding:16px}.how{gap:20px}.pf-head h2{font-size:34px}.footer-brand>span{display:none}.foot-legal{font-size:9px}.block .chips.sm .chip{min-height:36px}.hero-cta .btn.big{min-height:44px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-/* Generated genre artwork: one shared 3-by-5 sheet, one scene per card. */
-.card .card-artwork{display:block;flex:none;width:calc(100% + 44px);margin:-22px -22px 12px;aspect-ratio:5/3;background-color:#24261f;background-image:url("images/dj-style-artwork.png");background-size:300% 500%;background-position:var(--art-x) var(--art-y);background-repeat:no-repeat;border-bottom:1px solid var(--rule);transition:filter .2s ease;filter:saturate(.85)}
-.card:hover .card-artwork,.card.sel .card-artwork{filter:saturate(1.08)}
-.card.sel .card-artwork{border-bottom-color:var(--accent)}
-@media(max-width:560px){.card .card-artwork{width:calc(100% + 40px);margin:-20px -20px 10px}}
+/* Full-bleed artwork sits behind the card content, never above it. */
+.cards{gap:14px;background:transparent;border:0}
+.card{isolation:isolate;min-height:360px;justify-content:flex-end;border:1px solid #ffffff26;background:#161713;padding:24px}
+.card .card-artwork{position:absolute;top:0;left:50%;height:100%;width:auto;min-width:100%;aspect-ratio:5/3;transform:translateX(-50%);z-index:-2;pointer-events:none;background:url("images/dj-style-artwork.png") var(--art-x) var(--art-y)/300% 500% no-repeat;transition:filter .2s;filter:saturate(.9)}
+.card:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#080a0899 0%,#080a08b8 42%,#080a08ed 100%)}
+.card:hover,.card.sel{border:1px solid var(--accent);background:#161713;box-shadow:inset 0 0 0 1px var(--accent)}
+.card:hover .card-artwork{filter:saturate(1.15)}
+.card .role{color:#e8d5b6;margin-top:35px}.card h3{color:#fff}.card p,.card .legends,.card .bpmtxt{color:#d2d2c8}.card .bpmtxt b{color:#fff}.card .go{color:#fff;border-top-color:#ffffff30;margin-top:8px}.card .bpmbar{background:#ffffff29}
+#types{position:relative;isolation:isolate;padding:32px 24px;border:1px solid var(--rule);background:#141611}
+#types:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#11130f66 0%,#11130fc9 650px,#11130ff5 1100px),url("images/dj-library-background.png") center top / 100% auto no-repeat}
+#types>.section-heading{padding-top:0;border-top:0}
+#types .library-search{background:#11140fe8}
+.goa{grid-template-columns:1fr;gap:20px;border-bottom-color:#ffffff26;padding-bottom:28px;margin-bottom:28px}
+.goa-label{font-size:12px}.goa-label>span{display:inline;margin-left:16px;font-size:12px;max-width:none;color:#c5c8bd}
+#goa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#goa .party-card{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-end;min-height:190px;padding:20px;border:1px solid #ffffff33;border-radius:4px;background:#151812;box-shadow:none}
+#goa .party-artwork{position:absolute;top:0;left:50%;height:100%;width:auto;min-width:100%;aspect-ratio:3/2;transform:translateX(-50%);z-index:-2;background:url("images/goa-collection.png") var(--party-x) var(--party-y)/300% 300% no-repeat;pointer-events:none}
+#goa .party-card:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#05080518,#05080566 35%,#050805ed);pointer-events:none}
+#goa .party-copy{display:block;text-shadow:0 1px 3px #0009}#goa .party-copy b{display:block;font-size:16px;font-weight:600;color:#fff;line-height:1.3}#goa .party-copy small{font-size:12px;line-height:1.5;color:#dddcd2;margin-top:7px}
+#goa .party-card:hover,#goa .party-card.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#goa .party-card.sel .party-copy b{color:#f4cf99}
+@media(max-width:800px){#types{padding:24px 16px}#goa{grid-template-columns:repeat(2,minmax(0,1fr))}#types:before{background-size:auto,auto 900px}.card{padding:22px;min-height:370px}}
+@media(max-width:560px){#types{padding:20px 12px}#goa{grid-template-columns:1fr}#goa .party-card{min-height:200px}.goa-label>span{display:block;margin:8px 0 0}.card{padding:20px;min-height:350px}.card .role{margin-top:24px}}
