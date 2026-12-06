@@ -7,10 +7,10 @@ import { ControllerAudio, clamp } from './controller-audio.js';
 export async function create({mount,engine,ui,slot}) {
   const W=1600,H=760, controls=[],knobs=[],faders=[],lamps=[],jogs={},meters=[];
   mount.classList.add('ddj-stage');
-  const canvas=mount.querySelector('canvas'); canvas.setAttribute('aria-label','DDJ-FLX10 inspired 3D controller, fixed overhead view');
+  const canvas=mount.querySelector('canvas'); canvas.setAttribute('aria-label','AIDJ-X4 3D controller, fixed overhead view');
   const hint=mount.querySelector('.hint3d');hint.hidden=true;
   const panel=document.createElement('div');panel.className='ddj-panel';panel.id='ddj-controller';
-  panel.innerHTML='<div class="ddj-toolbar"><strong>DDJ-FLX10 <span>4-CHANNEL PERFORMANCE CONTROLLER</span></strong><div><button data-action="demo">Load demo tracks</button><button data-action="auto">Auto DJ: off</button><button data-action="stop">Stop decks</button><button data-action="help">Controls & support</button><a href="?console=original#console" title="Reload with the previous 3D booth">Original 3D</a></div></div><div class="ddj-trackbar"></div><p class="ddj-status" role="status" aria-live="polite">Load music into any of the four decks, or try the demo tracks. The top Play button runs your existing AI set.</p><div class="ddj-help" hidden></div>';
+  panel.innerHTML='<div class="ddj-toolbar"><strong>AIDJ-X4 <span>4-CHANNEL PERFORMANCE CONTROLLER</span></strong><div><button data-action="demo">Load demo tracks</button><button data-action="auto">Auto DJ: off</button><button data-action="stop">Stop decks</button><button data-action="help">Controls & support</button><a href="?console=original#console" title="Reload with the previous 3D booth">Original 3D</a></div></div><div class="ddj-trackbar"></div><p class="ddj-status" role="status" aria-live="polite">Load music into any of the four decks, or try the demo tracks. The top Play button runs your existing AI set.</p><div class="ddj-help" hidden></div>';
   mount.before(panel);
   const notify=text=>panel.querySelector('.ddj-status').textContent=text;
   const audio=new ControllerAudio(engine,ui,notify);
@@ -126,7 +126,7 @@ export async function create({mount,engine,ui,slot}) {
     button(X(40),220,32,18,n==='A'?'1 / 3':'2 / 4',0x4f9eac,()=>{selected[n]=selected[n]===n?(n==='A'?'C':'D'):n;notify(`Physical deck ${n}: controlling channel ${({A:1,B:2,C:3,D:4})[selected[n]]}`);},{aria:`Deck ${n} select layer ${n==='A'?'1 or 3':'2 or 4'}`});
     button(X(286),139,25,18,'◀',null,()=>{}, {aria:`Deck ${n} Mix Point select previous`,unavailable:'Mix Point Link analysis is not available. Use Auto DJ for an end-of-track crossfade.'});
     button(X(317),139,25,18,'▶',null,()=>{}, {aria:`Deck ${n} Mix Point select next`,unavailable});
-    button(X(356),139,34,18,'LINK',0x578c83,()=>{}, {aria:`Deck ${n} Mix Point Link`,unavailable:'This is not rekordbox Mix Point Link. Use Auto DJ above for an end-of-track crossfade.'});
+    button(X(356),139,34,18,'LINK',0x578c83,()=>{}, {aria:`Deck ${n} Mix Point Link`,unavailable:'Mix Point Link is not available. Use Auto DJ above for an end-of-track crossfade.'});
     knob(X(402),198,'JOG FEEL',`${n}-feel`,{r:16});
     jog(X(202),355,n);
     button(X(40),487,35,18,'SHIFT',null,()=>{deck().shift=!deck().shift;notify(`Deck ${n} shift ${deck().shift?'on':'off'}`);},{aria:`Deck ${n} shift`,active:()=>deck().shift});
@@ -148,8 +148,8 @@ export async function create({mount,engine,ui,slot}) {
     }
     button(X(306),719,22,13,'◀',0xb2253d,()=>run('page',n,-1),{aria:`Deck ${n} previous pad page`});button(X(336),719,22,13,'▶',0xb2253d,()=>run('page',n,1),{aria:`Deck ${n} next pad page`});text('PAGE',X(270),719,7);
   }
-  // FLX10 center: four channels, hardware order 3 / 1 / 2 / 4.
-  text('Pioneer DJ',800,34,22,'#ddd');text('DDJ-FLX10',800,61,13,'#bfc4c8');
+  // Centre mixer: four channels, hardware order 3 / 1 / 2 / 4.
+  text('AI DJ',800,34,22,'#ddd');text('AIDJ-X4',800,61,13,'#bfc4c8');
   for(const [n,x,num] of [['C',627,3],['A',739,1],['B',851,2],['D',963,4]]){
     text(String(num),x,100,13,'#fff');
     button(x,127,50,16,'USB A / B',null,()=>{}, {aria:`Channel ${num} input selector`,unavailable:'Physical USB / LINE / PHONO switching requires hardware. LOAD selects local tracks.'});
@@ -162,7 +162,7 @@ export async function create({mount,engine,ui,slot}) {
     button(x,697,52,13,'A / THRU / B',null,()=>{const options=['A','THRU','B'],d=audio.decks[n];const next=options[(options.indexOf(d.assign||(['A','C'].includes(n)?'A':'B'))+1)%3];run('assign',n,next);notify(`Channel ${num}: crossfader ${next}`);},{aria:`Channel ${num} crossfader assignment`});
     for(let i=0;i<15;i++){const col=i>12?0xe84232:i>9?0xf5a731:0xabc548;const m=mat(col,.05,.5);m.emissive=new THREE.Color(col);m.emissiveIntensity=.02;box(x+38,430-i*12,4,7,19,2,m,1);meters.push({n,i,m});}
   }
-  fader(795,730,230,'xf','Crossfader',true,.5);text('MAGVEL FADER',795,751,6);
+  fader(795,730,230,'xf','Crossfader',true,.5);text('CROSSFADER',795,751,6);
   line(570,92,570,725);line(1013,92,1013,725);
   text('SOUND COLOR FX',527,55,8);
   for(const [label,id,x,z] of [['SPACE','space',507,89],['DUB ECHO','echo',547,89],['CRUSH','crush',507,130],['PITCH','pitch',547,130],['NOISE','noise',507,171],['FILTER','filter',547,171]])button(x,z,32,23,label,0xaeb5bd,()=>run('colorType','A',id),{aria:`Sound Color FX ${label}`,unavailable:['space','pitch'].includes(id)?unavailable:undefined,active:()=>audio.colour===id});

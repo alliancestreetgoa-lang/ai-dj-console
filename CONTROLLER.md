@@ -1,6 +1,6 @@
-# FLX10 browser controller
+# AIDJ-X4 browser controller
 
-The default desktop console is a Three.js, fixed-overhead FLX10-inspired model. The previous booth is still available at `?console=original#console`, and the Classic view remains available.
+The default desktop console is a Three.js, fixed-overhead model of our own AIDJ-X4 controller. The previous booth is still available at `?console=original#console`, and the Classic view remains available.
 
 Four independent Web Audio file decks use channel order 3 / 1 / 2 / 4. A=1, B=2, C=3, D=4. Left deck switches A/C and right switches B/D. The demo loader creates four original synthesized loops locally, without network or file-picker access.
 
