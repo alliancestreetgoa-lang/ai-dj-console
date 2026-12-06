@@ -1,0 +1,14 @@
+/* A fixed, flat 3D model. Hit targets use the same 1600 × 760 coordinates. */
+.stage3d.ddj-stage{height:auto;min-height:0;aspect-ratio:1600/760;border-radius:8px;background:#101112;box-shadow:0 18px 60px #0008;overflow:hidden}
+.stage3d.ddj-stage canvas{width:100%;height:100%;position:absolute;inset:0;cursor:default}
+.ddj-hit-layer{position:absolute;inset:0;pointer-events:none}
+.ddj-hit{position:absolute;transform:translate(-50%,-50%);opacity:0;pointer-events:auto;cursor:pointer;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important;touch-action:none;border:0!important}
+.ddj-hit:focus-visible{opacity:.6;outline:2px solid #fff;outline-offset:2px;background:#e8b76344}
+.ddj-hit[type=range]{appearance:none;background:transparent;cursor:ns-resize}
+.ddj-hit[data-unavailable]{cursor:not-allowed}
+.ddj-panel{padding:18px 0 0}.ddj-panel[hidden]{display:none}
+.ddj-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}.ddj-toolbar strong{font-size:20px;letter-spacing:-.4px}.ddj-toolbar strong span{display:block;color:#9b9c9a;font:10px monospace;letter-spacing:1.5px;margin-top:5px}.ddj-toolbar>div{display:flex;gap:8px}.ddj-toolbar button,.ddj-toolbar a{padding:8px 12px;color:#ddd;background:#202220;border:1px solid #444;border-radius:3px;cursor:pointer;font-size:12px;text-decoration:none}
+.ddj-trackbar{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ddj-track{display:flex;align-items:center;gap:10px;position:relative;min-width:0;border:1px solid #373b3d;padding:10px 12px;background:#141719;border-radius:3px}.ddj-track>b{color:#e5bf76;font:600 18px monospace}.ddj-track>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}.ddj-track input[type=file]{width:90px;color:transparent;font-size:10px}.ddj-track input[type=file]::file-selector-button{color:#e6e7e4;background:#292d2e;border:1px solid #4a4d4c;padding:5px;cursor:pointer}.ddj-track small{font:10px monospace;color:#999}.ddj-bpm{width:54px;background:#090b0c;border:1px solid #444;color:#ddd;padding:4px;font-size:12px}
+.ddj-status{font-size:12px!important;line-height:1.5!important;color:#b9bab6!important;margin:9px 0!important;min-height:18px}.ddj-help{font-size:12px;line-height:1.8;color:#aaa;padding:15px;border:1px solid #444;background:#15191b}.ddj-help b{color:#ddd}
+.stage3d.ddj-stage .yt-slot{display:none!important}
+@media(max-width:760px){.ddj-toolbar{align-items:flex-start;flex-direction:column}.ddj-trackbar{grid-template-columns:1fr}.stage3d.ddj-stage{min-width:880px}body.c3d #console{overflow-x:auto}.ddj-toolbar button,.ddj-toolbar a{padding:8px}.ddj-status{max-width:90vw}}

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { Moves, BOOKS } from '../public/js/moves.js';
+import { Engine } from '../public/js/engine.js';
+import { ControllerAudio } from '../public/js/controller-audio.js';
+const moves = new Moves({fam:{},engine:{wake(){throw Error('Unexpected effect engine wake');}},emit(){},style:()=> 'house'});
+let tricks=0;
+moves.do=()=>tricks++;
+for (const book of Object.keys(BOOKS)) {
+  moves.book=book;
+  for(let i=0;i<100;i++) moves.tick();
+  assert.deepEqual(await moves.exit(),{way:'clean',clean:true});
+}
+assert.equal(tricks,0,'No automatic tricks regardless of saved preset');
+const current={style:'house',bpm:124};
+assert.equal(Engine.prototype.transFor.call({},current,{...current,trans:'drop'}),'blend');
+assert.equal(Engine.prototype.transFor.call({},current,{...current,bpm:170,trans:'roll'}),'cut');
+const param=()=>({value:0,setTargetAtTime(v){this.value=v;}});
+const node=()=>({gain:param(),frequency:param(),delayTime:param(),playbackRate:param(),connect(n){return n},disconnect(){},start(){},stop(){}});
+const ctx={currentTime:0,createGain:node,createBiquadFilter:node,createAnalyser:node,createDelay:node,createBufferSource:node};
+const a=new ControllerAudio({ctx,pre:node(),reverb:node(),wake:async()=>true,userSet(){}},{},()=>{});
+await a.ready();
+a.decks.A.buffer={duration:120};a.decks.B.buffer={duration:120};
+a.play('A');a.auto=true;ctx.currentTime=106;
+a.tick();
+assert.equal(a.decks.B.playing,true);
+assert.equal(a.decks.B.xf.gain.value,0,'Incoming source starts with its crossfader side silent');
+ctx.currentTime=113;a.tick();
+assert.ok(Math.abs(a.decks.A.xf.gain.value**2+a.decks.B.xf.gain.value**2-1)<1e-10,'Fade preserves combined power');
+ctx.currentTime=120;a.tick();
+assert.equal(a.decks.A.playing,false);assert.equal(a.decks.B.playing,true);
+assert.equal(a.decks.A.xf.gain.value,0);assert.equal(a.decks.B.xf.gain.value,1);
+console.log('PASS: restrained automation, clean transition selection, silent incoming start, equal-power fade and completed handover');

@@ -1,3 +1,4 @@
+import { playTrendPad } from './trending-pads.js';
 // AI DJ engine: generates every sound in the browser (no audio files) and mixes two decks automatically.
 import { STYLES, ATMOS } from './styles.js';
 import { HornMethods, HOLD, CHOKE, CHOKE_CUTS, OWN_VOICE } from './horns.js';
@@ -1298,8 +1299,8 @@ export class Engine {
   transFor(curTrack, next) {
     if (this.forceCut || next.style !== curTrack.style) return 'cut';
     const ratio = next.bpm / curTrack.bpm;
-    if (curTrack.loose || next.loose || ratio > 1.09 || ratio < 0.92) return HARD[next.trans] ? next.trans : 'roll';
-    return next.trans;
+    if (curTrack.loose || next.loose || ratio > 1.09 || ratio < 0.92) return 'cut';
+    return 'blend';
   }
 
   // Mix into the next track now instead of waiting for the end of this one.
@@ -1385,12 +1386,13 @@ export class Engine {
     };
     if (!HARD[type]) this.bpm = this.tr.bpm0 + (this.tr.bpm1 - this.tr.bpm0) * p;
     if (type === 'blend') {
-      this.set(B, 'out', Math.min(1, p * 2.4), t);
+      const eased = p * p * (3 - 2 * p);
+      this.set(A, 'out', Math.cos(eased * Math.PI / 2), t);
+      this.set(B, 'out', Math.sin(eased * Math.PI / 2), t);
       if (p >= 0.5) {
         say('swap', 'Bass swap: low EQ cut on the old track, bass in on the new one.');
-        this.set(B, 'low', 0, t, 0.02);
-        this.set(A, 'low', -26, t, 0.02);
-        this.set(A, 'out', 1 - (p - 0.5) * 1.8, t);
+        this.set(B, 'low', 0, t, 0.3);
+        this.set(A, 'low', -26, t, 0.3);
       }
       if (p > 0.75) this.set(A, 'hp', 20 + (p - 0.75) * 4 * 900, t);
     } else if (type === 'layer') {
@@ -1398,22 +1400,18 @@ export class Engine {
       this.set(B, 'hp', p < 0.5 ? 20 + 600 * (1 - p * 2) : 20, t);
       if (p >= 0.5) {
         say('swap', 'Bass swap. Starting the high-pass filter sweep on the old track.');
-        this.set(B, 'low', 0, t, 0.02);
-        this.set(A, 'low', -26, t, 0.02);
+        this.set(B, 'low', 0, t, 0.3);
+        this.set(A, 'low', -26, t, 0.3);
         this.set(A, 'hp', 20 * Math.pow(150, (p - 0.5) * 2), t);
         this.set(A, 'send', 0.45, t);
       }
       if (p > 0.85) this.set(A, 'out', 1 - (p - 0.85) * 6, t);
     } else if (type === 'cut') {
       if (p >= 0.5) {
-        say('echo', 'Echo out and scratch.');
-        this.set(A, 'send', 0.7, t);
-        this.set(A, 'lp', 20000 * Math.pow(0.03, (p - 0.5) * 2), t);
-        if (!flags.scr) {
-          flags.scr = 1;
-          const beat = 60 / this.bpm;
-          this.scratch(t + beat * 2, beat * 1.9);
-        }
+        say('echo', 'Clean fade into the next track.');
+        const fade = (p - 0.5) * 2;
+        this.set(A, 'out', 1 - fade * fade * (3 - 2 * fade), t);
+
       }
     } else if (type === 'drop') {
       this.set(B, 'out', 1, t);
@@ -1448,7 +1446,7 @@ export class Engine {
     this.bpm = this.tr.bpm1;
     this.cur = to;
     this.tr = null;
-    if (type === 'drop' || HARD[type] || type === 'double') this.impact(t);
+    // No automatic impact sample on song changes.
     this.applyAtmos(to.track, t);
     this.emit('track', { deck: to.name, track: to.track });
     this.emit('log', `Now playing "${to.track.title}".`);
@@ -1978,7 +1976,7 @@ export class Engine {
     const t = this.padTime();
     const live = this.playing || this.br;
     const range = (STYLES[styleId] || STYLES.house).bpm;
-    const sd = 60 / (live ? this.bpm : (range[0] + range[1]) / 2) / 4;
+    const sd = 60 / (live ? this.bpm * (this.tempoMul || 1) : (range[0] + range[1]) / 2) / 4;
     if (hold) {
       if (this.grip[name] !== grip) return null; // a newer press of the same pad took over while the engine woke up
       // The press in the engine's own time. The first sound of a session waits while the speakers start up (the
@@ -2055,6 +2053,7 @@ export class Engine {
     }
   }
   shotNow(name, styleId, t, sd) {
+    if (playTrendPad(this, name, t, sd)) return;
     // each is turned up so that it is heard over whatever is playing (measured against the level of a full beat)
     const G = PAD_GAIN;
     const M = MUSIC[styleId] || MUSIC.house;
@@ -2778,3 +2777,4 @@ export class Engine {
 Object.assign(Engine.prototype, HornMethods);
 
 export { MUSIC, TRANS, HARD, BRIDGE };
+

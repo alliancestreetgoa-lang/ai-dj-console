@@ -1,3 +1,4 @@
+import { TREND_PADS } from './trending-pads.js';
 import { api } from './api.js';
 import { STYLES, STYLE_ORDER, ATMOS, ATMOS_ORDER, GOA } from './styles.js';
 import { FAMOUS } from './famous-lists.js';
@@ -63,9 +64,10 @@ const PAD_ROWS = [
   ['Heavy', [['drop808', '808 drop', 'Z'], ['braam', 'Deep horn', 'X'], ['wobble', 'Wobble bass', 'C'], ['hardkick', 'Hard kicks', 'V'], ['logdrum', 'Log drum', 'B'], ['phonk', 'Phonk bell', 'N']]],
   ['Brass', [['trumpet', 'Trumpet', 'M'], ['fanfare', 'Fanfare', ','], ['baraat', 'Baraat band', '.'], ['tutari', 'Tutari', '/']]],
 ];
+PAD_ROWS.push(['New club sounds', TREND_PADS]);
 const PADS = PAD_ROWS.flatMap((row) => row[1]);
 // the physical key of a pad's letter (the key, not the character, so it works whatever the keyboard language)
-const keyCode = (k) => ({ ',': 'Comma', '.': 'Period', '/': 'Slash' })[k] || 'Key' + k;
+const keyCode = (k) => ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '-': 'Minus', '=': 'Equal', '`': 'Backquote' })[k] || 'Key' + k;
 // pads that sound while held: a tap is a short blast, a hold a long one, quick taps a salute (see horns.js)
 const HELD = ['horn', 'trumpet'];
 // the four knobs of the mixer: what they show for music the AI mixes itself, and for famous songs
@@ -944,8 +946,10 @@ function pickParty(P) {
 }
 function renderParties() {
   const box = $('#goa');
-  GOA.forEach((P) => {
-    const chip = el('button', 'chip', `${esc(P.name)}<small>${esc(P.desc)} · ${esc(STYLES[P.style].name)}, ${esc(ATMOS[P.atmos].name)}</small>`);
+  GOA.forEach((P, index) => {
+    const chip = el('button', 'chip party-card', `<span class="party-artwork" aria-hidden="true"></span><span class="party-copy"><b>${esc(P.name)}</b><small>${esc(P.desc)} · ${esc(STYLES[P.style].name)}, ${esc(ATMOS[P.atmos].name)}</small></span>`);
+    chip.style.setProperty('--party-x', `${(index % 3) * 50}%`);
+    chip.style.setProperty('--party-y', `${Math.floor(index / 3) * 50}%`);
     chip.type = 'button';
     chip.dataset.id = P.id;
     chip.style.setProperty('--c1', STYLES[P.style].color);
@@ -965,7 +969,10 @@ function renderCards() {
     card.dataset.id = id;
     card.style.setProperty('--a', S.color);
     card.style.setProperty('--b', S.color2);
-    card.innerHTML = `<span class="role">${esc(S.title)}</span><h3>${esc(S.name)}</h3><p>${esc(S.tagline)}</p>
+    const artworkIndex = STYLE_ORDER.indexOf(id);
+    card.style.setProperty('--art-x', `${(artworkIndex % 3) * 50}%`);
+    card.style.setProperty('--art-y', `${Math.floor(artworkIndex / 3) * 25}%`);
+    card.innerHTML = `<span class="card-artwork" aria-hidden="true"></span><span class="role">${esc(S.title)}</span><h3>${esc(S.name)}</h3><p>${esc(S.tagline)}</p>
       <div class="bpmtxt"><span>TEMPO</span><b>${S.bpm[0]}–${S.bpm[1]} BPM</b></div><div class="bpmbar"><i style="left:${lo}%;width:${w}%"></i></div>
       ${grid(v.kick, 'k')}${grid(v.snare, 's')}${grid(v.hat.map((x, i) => (x > 0.15 || v.ohat.includes(i) ? i : -1)), 'h')}
       <div class="legends">In the style of ${S.famous.slice(0, 3).map((f) => esc(f.name)).join(', ')}</div>
@@ -984,13 +991,13 @@ function renderCards() {
     $('#quick').append(q);
   });
   PAD_ROWS.forEach(([group, pads], r) => {
-    const row = el('div', 'pad-row g' + (r === 3 ? 5 : r));
+    const row = el('div', 'pad-row g' + (r === 3 ? 5 : r === 4 ? 6 : r));
     row.append(el('span', '', group));
-    pads.forEach(([id, name, key]) => {
-      const b = el('button', 'pad', `<i></i>${name}<kbd>${key}</kbd>`);
+    pads.forEach(([id, name, key, description]) => {
+      const b = el('button', 'pad', `<i></i><span>${name}${description ? `<small>${esc(description)}</small>` : ''}</span><kbd>${esc(key)}</kbd>`);
       b.type = 'button';
       b.id = 'pad-' + id;
-      b.title = `${name} · key ${key}${HELD.includes(id) ? ' · sounds while held: tap for a short blast, hold for a long one' : ''} · Shift and the pad stops it`;
+      b.title = `${name}${description ? ' · ' + description : ''} · key ${key}${HELD.includes(id) ? ' · sounds while held: tap for a short blast, hold for a long one' : ''} · Shift and the pad stops it`;
       b.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault(); // the sound starts now, on the press, not when the button is let go
@@ -1026,7 +1033,7 @@ function renderCards() {
         store('brassLevel', input.value);
       });
     }
-    $('#pads').append(row);
+    $(r === 4 ? '#trend-pads' : '#pads').append(row);
   });
   // the DJ moves: what the AI DJ does to a famous song while it plays, also by hand (keys 1 to 6)
   const mrow = el('div', 'pad-row g3 moves-row');
@@ -1126,7 +1133,7 @@ async function renderOpts() {
     box.innerHTML = `<p class="hint">Real songs by independent artists who gave them away under a free licence (Creative Commons), from the Internet Archive. They are not famous songs. The AI measures every song first and leaves out the ones whose tempo or beat does not suit the DJ type.${few}</p>`;
   } else if (app.source === 'mine') {
     box.innerHTML = `<div class="opt"><h4>Your songs</h4><div class="row"><button class="btn" id="pick" type="button">+ Add songs from this ${app.web ? 'computer' : 'Mac'}</button><input type="file" id="pick-files" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden><span id="mine-count">Counting your songs…</span></div></div>
-      <p class="hint">Songs added with the button are used until this page is closed.${app.web ? '' : ` To keep songs for every visit, put the files in the folder <code>${esc(app.musicFolder)}</code>; a file inside <code>music/${esc(style)}</code> is used for ${esc(S.name)} only.`} The AI finds each song's tempo and beat-mixes it the way this DJ type mixes. A song with a very different tempo is switched in with a drum fill instead. Your songs stay on this computer: nothing is uploaded.</p>`;
+      <p class="hint">Songs added with the button are used until this page is closed.${app.web ? '' : ` To keep songs for every visit, put the files in the folder <code>${esc(app.musicFolder)}</code>; a file inside <code>music/${esc(style)}</code> is used for ${esc(S.name)} only.`} The AI finds each song's tempo and beat-mixes it the way this DJ type mixes. A song with a very different tempo uses a short clean fade instead. Your songs stay on this computer: nothing is uploaded.</p>`;
     $('#pick').addEventListener('click', () => $('#pick-files').click());
     $('#pick-files').addEventListener('change', (e) => {
       addFiles([...e.target.files]);
@@ -1137,14 +1144,14 @@ async function renderOpts() {
     $('#mine-count').innerHTML = app.web ? `<b>${mine.picked.length}</b> added` : `<b>${mine.picked.length}</b> added here · <b>${inFolder}</b> in the music folder for ${esc(S.name)}`;
   } else {
     box.innerHTML = `<div class="opt"><h4>Famous songs for ${esc(S.name)}${app.style ? '' : ' · choose a DJ type above for the others'}</h4><div class="chips sm" id="lists"><span class="hint">Loading the playlists…</span></div></div>
-      <div class="opt"><h4>How the AI DJ plays · built from the world's top five DJs</h4><div class="chips sm" id="books"></div></div>
+      <div class="opt"><h4>Set pacing · clean automatic transitions</h4><p class="hint">Automatic mixing lets songs breathe: no surprise pads, rolls, rewinds or drum breaks. These presets control song duration; performance moves remain manual. YouTube uses a clean fade between songs, not a beat-matched overlap.</p><div class="chips sm" id="books"></div></div>
       <div class="opt"><h4>Or play like a DJ at work</h4><div class="chips sm" id="jobs"></div></div>
       <div class="opt"><h4>DJ voice: short shouts and countdowns</h4><div class="chips sm" id="voice"></div></div>
       <div class="opt"><h4>How long each song plays</h4><div class="chips sm" id="pace"></div></div>
       <div class="opt"><h4>Or play your own YouTube playlist</h4><form class="own" id="own"><input id="own-url" placeholder="Paste a YouTube playlist link" autocomplete="off" spellcheck="false"><button class="btn ghost">Use this playlist</button></form></div>`;
     const bookBox = $('#books');
     const jobBox = $('#jobs');
-    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.group === 'job' ? b.desc : b.like ? `like ${b.like}: ${b.desc}` : `${S.name} decides`])].forEach(([id, name, desc]) => {
+    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.secs ? `${b.secs[0]}–${b.secs[1]} seconds per song · clean transitions` : `${S.name} pacing · clean transitions`])].forEach(([id, name, desc]) => {
       const chip = el('button', 'chip book' + (id === moves.book ? ' sel' : ''), `${esc(name)}<small>${esc(desc)}</small>`);
       chip.type = 'button';
       chip.dataset.book = id;
@@ -1516,7 +1523,7 @@ async function setView(v, quiet) {
   try {
     if (!c3d) {
       $('#stage3d').classList.add('loading');
-      const m = await import('./console3d.js');
+      const m = await import(new URLSearchParams(location.search).get('console') === 'original' ? './console3d.js' : './console-flx10.js');
       c3d = await m.create({ mount: $('#stage3d'), slot: $('#yt-slot'), onSlot: () => (ytPlace = ''), engine, app, ui: window.__dj.ui, PAD_ROWS, MOVES, HYBRID, HYBRID_ORDER, STYLES });
       window.__dj.c3d = c3d;
     }
@@ -1545,3 +1552,4 @@ theme(STYLES.techno);
 setButtons();
 checkAi();
 requestAnimationFrame(frame);
+
