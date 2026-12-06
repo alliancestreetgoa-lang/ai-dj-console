@@ -23,7 +23,7 @@ Validation: `node --test tests/controller-audio.test.mjs tests/controller-extras
 
 Reference: https://support.serato.com/hc/en-us/articles/11158556414223-Pioneer-DJ-DDJ-FLX10-Quickstart-Guide
 
-## Clean mixing update
-Automatic embedded-song tricks and synthetic transition bridges are disabled. Manual pads and performance buttons remain available. YouTube uses a short volume fade followed by the next song; its single player cannot provide a continuous beat-matched overlap and buffering can leave a gap. Generated compatible tracks use equal-power blends with softened bass swaps; incompatible tracks use a clean fade without scratch/fill/impact samples. Local-controller Auto DJ uses up to eight bars (capped at half the outgoing track length) and equal-power fading, with routing set before the incoming source starts. This local mode does not detect phrases, beat phase or vocal clashes.
+## DJ tricks between songs (restored 6 Dec 2026)
+ChatGPT's "clean mixing" update (PR #1) had turned off the AI DJ's automatic moves on famous songs, its ways out of a song (echo out, brake, spin-back, snare roll, brass entrances, its own beat bridge) and the AI-music transitions (roll, echo + scratch, impact). The owner asked to bring them back ("bring back the AI DJ tricks between songs"), so `moves.js` `tick()` / `exit()` and `engine.js` `transFor()` / the cut / impact are as before. Kept from that update: the equal-power blend and softer bass swap on AI music, the controller's equal-power Auto DJ. "Off" in the Session panel's DJ styles still means no moves and a plain mix.
 
-Regression checks: `node tests/clean-mixing.test.mjs` and `node tests/controller-audio.test.mjs`. These verify scheduling/routing logic, not perceptual audio quality.
+Regression checks: `node --test tests/clean-mixing.test.mjs tests/controller-audio.test.mjs tests/controller-extras.test.mjs`.

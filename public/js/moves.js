@@ -292,8 +292,29 @@ export class Moves {
 
   // ---------- the DJ decides by itself (called twice a second while a song plays) ----------
   tick() {
-    // Embedded songs have no measured beat grid. Keep performance tricks manual
-    // rather than guessing downbeats and interrupting vocals with unrelated pads.
+    const f = this.fam;
+    const c = f.cur;
+    if (!c) return;
+    const now = performance.now();
+    if (!this.song || this.song.c !== c) {
+      this.song = { c, n: 0, reloaded: false, jumped: false };
+      this.nextAt = now + between(8000, 13000);
+    }
+    if (this.book === 'off' || this.on || now < this.nextAt || !f.steady()) return;
+    const v = f.view();
+    const room = Math.min(v.mixAt, v.duration - 9) - v.time; // seconds before the DJ starts to leave this song
+    if (room < 14) return;
+    const R = this.rules();
+    const kind = draw(R.moves, (k) => {
+      if (k === this.last) return false;
+      if (k === 'reload') return v.time >= 10 && v.time <= 40 && !this.song.reloaded && this.count('reload') < LIMIT.reload;
+      if (k === 'brk') return v.time >= 20 && room >= 22;
+      if (k === 'build') return room >= 12 + R.bars * 2.5;
+      if (k === 'roll') return room >= 18 && this.count('roll') < LIMIT.roll;
+      if (k === 'shot') return this.shotsNow(R).length > 0;
+      return true;
+    });
+    if (kind) this.do(kind, true);
   }
 
   // ---------- one move ----------
@@ -623,9 +644,60 @@ export class Moves {
   // Called by the mix in famous.js. The DJ picks a way out, does what that way does to the song, and starts its own
   // beat. Resolves with { way, plan, out }: plan is the beat's timing ({ t0, cut, end, hold, fade }; t0 in page time,
   // the rest in seconds), out says that the song is already silent. Resolves with null if it had to be called off.
-  async exit() {
-    // No synthetic bridge, brass entrance or unmeasured rhythmic intervention.
-    return { way: 'clean', clean: true };
+  async exit({ why, from, next, left = 99 }) {
+    const f = this.fam;
+    const style = this.style();
+    if (!(await this.engine.wake())) throw new Error('The sound engine could not start.');
+    const rates = f.rates();
+    const R = this.rules();
+    let way = 'classic';
+    let track = null;
+    for (let i = 0; i < 6; i++) {
+      way =
+        this.book === 'off'
+          ? 'classic'
+          : draw(R.ways, (k) => (k !== this.lastWay || Object.keys(R.ways).length < 2) && (k !== 'brake' || rates.includes(0.5)) && (k !== 'windup' || rates.includes(1.5))) || 'classic';
+      if (i === 5) way = left < 5 ? 'cut' : 'classic';
+      // Hybrid DJ: four bars where the live instruments jam with the AI DJ's beat, once the old song is out
+      track = makeBridge(style, this.seed++, false, WAYS[way].kind, this.engine.hy && this.engine.hy.on ? 4 : 0);
+      // how long the way needs before the old song is out; a song that is about to end leaves little time
+      let beat = 60 / track.bpm;
+      while (beat < 0.42) beat *= 2;
+      const lead = WAYS[way].pre ? this.lead(way, beat) * beat : (track.bridge.cut * 240) / track.bpm;
+      if (why !== 'end' || lead <= left - 1.5 || i === 5) break;
+    }
+    this.lastWay = way;
+    const W = WAYS[way];
+    const brass = this.brassFor(track, from, next);
+    if (brass) track.bridge.fill = false; // one clear sound at a time: the brass instead of the drum fill
+    this.emit('way', { way, why, from, next, track, text: W.text, short: W.short });
+    if (!W.pre) {
+      const plan = await this.engine.bridge(track);
+      this.atCut(way, track, R);
+      if (brass) this.brassIn(brass, track);
+      return { way, out: false, plan: { ...plan, t0: performance.now() + plan.in * 1000 } };
+    }
+    // The DJ works on the song itself first, and its own beat starts the moment the song is out.
+    const token = ++this.token;
+    const h = this.hands(token, style, track.bpm);
+    const n = this.lead(way, h.beat);
+    const m = (this.on = { kind: way, text: W.text, label: W.short, t0: h.p0, t1: h.page(n), exit: true, beat: false, bus: h.bus, spin: way === 'spinback' });
+    const hands = this[way + 'Out'](h, n, R).catch((e) => console.error('[moves]', e));
+    await sleep(h.page(n) - 320 - performance.now());
+    if (!h.ok()) return this.dropOut(token, h);
+    const plan = await this.engine.bridge(track, 64, h.at(n));
+    this.atCut(way, track, R);
+    if (brass) this.brassIn(brass, track);
+    const t0 = performance.now() + plan.in * 1000;
+    m.beat = true;
+    await hands;
+    await sleep(t0 - performance.now());
+    if (!h.ok()) return this.dropOut(token, h);
+    f.setLevel(0);
+    this.on = null;
+    this.token++; // this way's hands are done: nothing of them touches the song any more (the mix takes it from here)
+    setTimeout(() => this.engine.hush(h.bus), 2500);
+    return { way, out: true, plan: { ...plan, t0 } };
   }
   // A horn on a cut between two songs (a quick cut, a brake stop, a spin-back, or a hip-hop DJ's cut on the one): it lands
   // the moment the old song is out, and its echo, in time with the DJ's own beat and longer than usual, straddles the

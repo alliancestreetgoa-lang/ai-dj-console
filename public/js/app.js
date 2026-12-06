@@ -1163,7 +1163,7 @@ async function renderOpts() {
     box.innerHTML = `<p class="hint">Real songs by independent artists who gave them away under a free licence (Creative Commons), from the Internet Archive. They are not famous songs. The AI measures every song first and leaves out the ones whose tempo or beat does not suit the DJ type.${few}</p>`;
   } else if (app.source === 'mine') {
     box.innerHTML = `<div class="opt"><h4>Your songs</h4><div class="row"><button class="btn" id="pick" type="button">+ Add songs from this ${app.web ? 'computer' : 'Mac'}</button><input type="file" id="pick-files" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden><span id="mine-count">Counting your songs…</span></div></div>
-      <p class="hint">Songs added with the button are used until this page is closed.${app.web ? '' : ` To keep songs for every visit, put the files in the folder <code>${esc(app.musicFolder)}</code>; a file inside <code>music/${esc(style)}</code> is used for ${esc(S.name)} only.`} The AI finds each song's tempo and beat-mixes it the way this DJ type mixes. A song with a very different tempo uses a short clean fade instead. Your songs stay on this computer: nothing is uploaded.</p>`;
+      <p class="hint">Songs added with the button are used until this page is closed.${app.web ? '' : ` To keep songs for every visit, put the files in the folder <code>${esc(app.musicFolder)}</code>; a file inside <code>music/${esc(style)}</code> is used for ${esc(S.name)} only.`} The AI finds each song's tempo and beat-mixes it the way this DJ type mixes. A song with a very different tempo is switched in with a drum fill instead. Your songs stay on this computer: nothing is uploaded.</p>`;
     $('#pick').addEventListener('click', () => $('#pick-files').click());
     $('#pick-files').addEventListener('change', (e) => {
       addFiles([...e.target.files]);
@@ -1174,14 +1174,14 @@ async function renderOpts() {
     $('#mine-count').innerHTML = app.web ? `<b>${mine.picked.length}</b> added` : `<b>${mine.picked.length}</b> added here · <b>${inFolder}</b> in the music folder for ${esc(S.name)}`;
   } else {
     box.innerHTML = `<div class="opt"><h4>Famous songs for ${esc(S.name)}${app.style ? '' : ' · choose a DJ type above for the others'}</h4><div class="chips sm" id="lists"><span class="hint">Loading the playlists…</span></div></div>
-      <div class="opt"><h4>Set pacing · clean automatic transitions</h4><p class="hint">Automatic mixing lets songs breathe: no surprise pads, rolls, rewinds or drum breaks. These presets control song duration; performance moves remain manual. YouTube uses a clean fade between songs, not a beat-matched overlap.</p><div class="chips sm" id="books"></div></div>
+      <div class="opt"><h4>How the AI DJ plays · built from the world's top five DJs</h4><div class="chips sm" id="books"></div></div>
       <div class="opt"><h4>Or play like a DJ at work</h4><div class="chips sm" id="jobs"></div></div>
       <div class="opt"><h4>DJ voice: short shouts and countdowns</h4><div class="chips sm" id="voice"></div></div>
       <div class="opt"><h4>How long each song plays</h4><div class="chips sm" id="pace"></div></div>
       <div class="opt"><h4>Or play your own YouTube playlist</h4><form class="own" id="own"><input id="own-url" placeholder="Paste a YouTube playlist link" autocomplete="off" spellcheck="false"><button class="btn ghost">Use this playlist</button></form></div>`;
     const bookBox = $('#books');
     const jobBox = $('#jobs');
-    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.secs ? `${b.secs[0]}–${b.secs[1]} seconds per song · clean transitions` : `${S.name} pacing · clean transitions`])].forEach(([id, name, desc]) => {
+    [['off', 'Off', 'no moves: the AI DJ only mixes from song to song'], ...Object.entries(BOOKS).map(([id, b]) => [id, b.name, b.group === 'job' ? b.desc : b.like ? `like ${b.like}: ${b.desc}` : `${S.name} decides`])].forEach(([id, name, desc]) => {
       const chip = el('button', 'chip book' + (id === moves.book ? ' sel' : ''), `${esc(name)}<small>${esc(desc)}</small>`);
       chip.type = 'button';
       chip.dataset.book = id;

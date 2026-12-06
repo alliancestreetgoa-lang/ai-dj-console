@@ -1299,8 +1299,8 @@ export class Engine {
   transFor(curTrack, next) {
     if (this.forceCut || next.style !== curTrack.style) return 'cut';
     const ratio = next.bpm / curTrack.bpm;
-    if (curTrack.loose || next.loose || ratio > 1.09 || ratio < 0.92) return 'cut';
-    return 'blend';
+    if (curTrack.loose || next.loose || ratio > 1.09 || ratio < 0.92) return HARD[next.trans] ? next.trans : 'roll';
+    return next.trans;
   }
 
   // Mix into the next track now instead of waiting for the end of this one.
@@ -1408,10 +1408,14 @@ export class Engine {
       if (p > 0.85) this.set(A, 'out', 1 - (p - 0.85) * 6, t);
     } else if (type === 'cut') {
       if (p >= 0.5) {
-        say('echo', 'Clean fade into the next track.');
-        const fade = (p - 0.5) * 2;
-        this.set(A, 'out', 1 - fade * fade * (3 - 2 * fade), t);
-
+        say('echo', 'Echo out and scratch.');
+        this.set(A, 'send', 0.7, t);
+        this.set(A, 'lp', 20000 * Math.pow(0.03, (p - 0.5) * 2), t);
+        if (!flags.scr) {
+          flags.scr = 1;
+          const beat = 60 / this.bpm;
+          this.scratch(t + beat * 2, beat * 1.9);
+        }
       }
     } else if (type === 'drop') {
       this.set(B, 'out', 1, t);
@@ -1446,7 +1450,7 @@ export class Engine {
     this.bpm = this.tr.bpm1;
     this.cur = to;
     this.tr = null;
-    // No automatic impact sample on song changes.
+    if (type === 'drop' || HARD[type] || type === 'double') this.impact(t);
     this.applyAtmos(to.track, t);
     this.emit('track', { deck: to.name, track: to.track });
     this.emit('log', `Now playing "${to.track.title}".`);
