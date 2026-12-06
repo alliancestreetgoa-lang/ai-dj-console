@@ -375,6 +375,27 @@ export class Famous {
         r = await this.bridge({ why, from: this.cur, next: this.next, left: this.snap.duration - this.snap.time });
       } catch {}
       if (gone()) return false;
+      if (r?.clean) {
+        // A single embedded player cannot overlap tracks or establish beat phase.
+        // Use a restrained fade, without invented drums masking the loading gap.
+        const startLevel = this.level;
+        const duration = Math.max(150, Math.min(3000, (this.snap.duration - this.snap.time) * 1000 - 150));
+        const start = performance.now();
+        for (;;) {
+          const x = Math.min(1, (performance.now() - start) / duration);
+          this.setLevel(startLevel * (1 - x * x * (3 - 2 * x)));
+          if (x >= 1) break;
+          await sleep(40);
+          if (gone()) return false;
+        }
+        p.pauseVideo();
+        this.setRate(1);
+        // Restore normal volume before loading: adverts/player controls stay intact.
+        this.level = 1;
+        p.setVolume(this.vol());
+        this.goNext();
+        return (done = true);
+      }
       const plan = r && r.plan;
       if (!plan) {
         // the DJ's own beat could not start: a plain fade, then the next song
