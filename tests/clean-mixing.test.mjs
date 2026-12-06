@@ -15,7 +15,7 @@ const current={style:'house',bpm:124};
 assert.equal(Engine.prototype.transFor.call({},current,{...current,trans:'drop'}),'blend');
 assert.equal(Engine.prototype.transFor.call({},current,{...current,bpm:170,trans:'roll'}),'cut');
 const param=()=>({value:0,setTargetAtTime(v){this.value=v;}});
-const node=()=>({gain:param(),frequency:param(),delayTime:param(),playbackRate:param(),connect(n){return n},disconnect(){},start(){},stop(){}});
+const node=()=>({gain:param(),frequency:param(),delayTime:param(),playbackRate:param(),detune:param(),Q:param(),connect(n){return n},disconnect(){},start(){},stop(){}});
 const ctx={currentTime:0,createGain:node,createBiquadFilter:node,createAnalyser:node,createDelay:node,createBufferSource:node};
 const a=new ControllerAudio({ctx,pre:node(),reverb:node(),wake:async()=>true,userSet(){}},{},()=>{});
 await a.ready();

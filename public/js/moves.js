@@ -610,7 +610,7 @@ export class Moves {
         u.lang = voice.lang;
         u.rate = 1.2;
         u.pitch = 0.8;
-        u.volume = Math.min(1, this.fam.volume / 85);
+        u.volume = Math.min(1, this.fam.volume / 85) * (this.voiceLevel == null ? 1 : this.voiceLevel); // VOICE LEVEL on the controller
         S.speak(u);
         this.said = { text, at: performance.now() };
       } catch {

@@ -385,7 +385,37 @@ function placeYt() {
   ytPlace = place;
   ytBox.classList.toggle('dock', !fits);
   const [x, y, w, h] = place.split(',');
-  ytBox.style.cssText = fits ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : '';
+  ytBox.style.cssText = fits ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : dockAt();
+}
+// The docked video can be dragged anywhere by its grip (so it never has to cover the controller); the place is remembered.
+function dockAt() {
+  const p = store('ytDock');
+  if (!p) return '';
+  const [x, y] = String(p).split(',').map(Number);
+  const w = ytBox.offsetWidth || 356, h = ytBox.offsetHeight || 200;
+  return `left:${Math.max(0, Math.min(innerWidth - w, x))}px;top:${Math.max(24, Math.min(innerHeight - h, y))}px;right:auto;bottom:auto`;
+}
+{
+  const grip = $('#yt-grip');
+  let drag = null;
+  grip.addEventListener('pointerdown', (e) => {
+    if (!ytBox.classList.contains('dock')) return;
+    const r = ytBox.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try {
+      grip.setPointerCapture(e.pointerId);
+    } catch {}
+    e.preventDefault();
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    store('ytDock', `${Math.round(e.clientX - drag.dx)},${Math.round(e.clientY - drag.dy)}`);
+    ytBox.style.cssText = dockAt();
+  });
+  const end = () => (drag = null);
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  addEventListener('resize', () => ytBox.classList.contains('dock') && (ytBox.style.cssText = dockAt()));
 }
 function ytShow(on) {
   ytBox.hidden = !on;
@@ -1523,7 +1553,7 @@ async function setView(v, quiet) {
   try {
     if (!c3d) {
       $('#stage3d').classList.add('loading');
-      const m = await import(new URLSearchParams(location.search).get('console') === 'original' ? './console3d.js' : './console-flx10.js');
+      const m = await import('./console-flx10.js');
       c3d = await m.create({ mount: $('#stage3d'), slot: $('#yt-slot'), onSlot: () => (ytPlace = ''), engine, app, ui: window.__dj.ui, PAD_ROWS, MOVES, HYBRID, HYBRID_ORDER, STYLES });
       window.__dj.c3d = c3d;
     }

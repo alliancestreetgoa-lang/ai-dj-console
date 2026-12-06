@@ -1,6 +1,6 @@
 # AIDJ-X4 browser controller
 
-The default desktop console is a Three.js, fixed-overhead model of our own AIDJ-X4 controller. The previous booth is still available at `?console=original#console`, and the Classic view remains available.
+The default desktop console is a Three.js, fixed-overhead model of our own AIDJ-X4 controller. The Classic view remains available (phones start in it). The old 3D booth (console3d.js) was removed on 6 Dec 2026.
 
 Four independent Web Audio file decks use channel order 3 / 1 / 2 / 4. A=1, B=2, C=3, D=4. Left deck switches A/C and right switches B/D. The demo loader creates four original synthesized loops locally, without network or file-picker access.
 
@@ -17,9 +17,9 @@ window.__dj.controller.state();
 
 The local Auto DJ performs one paired-deck end transition. This is deterministic automation, not a model-driven planner. Existing AI set playback remains available from the top transport; the new local deck commands are not connected to the server's model planner.
 
-Not emulated: real-time stem separation/Part ISO, stem-specific FX, key lock/key sync, continuous scratch/reverse DSP, rekordbox Mix Point Link, hardware input switches, DMX, microphone and separate headphone/booth output routing. Those controls disclose their limitation. Color noise/crush use the original generated-audio bus. YouTube audio cannot be routed through this DSP graph.
+Every control works (6 Dec 2026). Channels 1 and 2 start on the **AI set** (the top Play button); AI / FILES above a channel switches its deck to files (loading a file or the demo does it too). On the AI set (`public/js/controller-ai.js`): PLAY, CUE (saves, then returns to a cue point), IN / OUT / RELOOP (real loops in a famous song, by seeking), CUE / LOOP CALL (halve / double a loop, else previous / next cue), 4 BEAT JUMP, HOT CUE pads (per song), BEAT JUMP pads, PAD FX pads = the AI DJ moves, SAMPLER pads, jog (scratch sound + move), TEMPO / SYNC / RESET (YouTube's nearest speed), mix point ◀ ▶ (when the AI mixes to the next song, via `cur.mixOver` in famous.js) and LINK (mix now), DRUMS / INST (AI drum machine / lead synth), VOCAL (AI DJ voice), KEY (live instruments, in key), PART ISO (live instruments in / out), REVERSE (rewind sound). The channel fader, crossfader and CUE set the famous song's volume (`fam.setUser`). On files (`controller-audio.js`): parts and PART ISO split by frequency (DRUMS <200 Hz and >6 kHz, VOCAL 300 Hz-3 kHz, INST the rest), FX PART SELECT filters the beat-FX send, KEY matches the paired deck's key by pitch (changes speed too, max 3 semitones), REVERSE plays a reversed copy while held (SLIP returns to the running position), SPACE (reverb + high-pass) and PITCH (±7 semitones, speed too) colour FX, INPUT on / off for channels 3 and 4. Mixer: channel CUE = pre-listen (cued channels up front, others at MIXING, LEVEL boosts; one output in a browser), master CUE clears, MIC uses the computer's microphone (MIC LEVEL, MIC ECHO, HI, LOW; headphones advised), VOICE LEVEL = the AI DJ's voice. YouTube's sound itself cannot be processed (EQ / filters / effects on famous songs work on the AI's own sounds only).
 
-Validation: `node tests/controller-audio.test.mjs`. This tests control state and node routing with an audio-node test double; it does not assert perceptual audio quality. Manual browser checks cover rendering and layer switching. Use demo tracks for transport/LED checks when file-picker automation is unavailable.
+Validation: `node --test tests/controller-audio.test.mjs tests/controller-extras.test.mjs tests/clean-mixing.test.mjs`. This tests control state and node routing with an audio-node test double; it does not assert perceptual audio quality. Manual browser checks cover rendering and layer switching. Use demo tracks for transport/LED checks when file-picker automation is unavailable.
 
 Reference: https://support.serato.com/hc/en-us/articles/11158556414223-Pioneer-DJ-DDJ-FLX10-Quickstart-Guide
 

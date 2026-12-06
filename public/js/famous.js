@@ -90,6 +90,7 @@ export class Famous {
   // ---------- what the AI DJ's moves use (moves.js) ----------
   // seconds of a song the DJ plays before it moves on: the DJ pace, made a little longer or shorter for each song
   lim() {
+    if (this.cur && this.cur.mixOver) return this.cur.mixOver; // the mix point moved on the controller (seconds of the song played)
     return this.limit ? Math.round(this.limit * ((this.cur && this.cur.mul) || 1)) : 0;
   }
   // A song has been playing steadily for a few seconds: its time moves on, its length is known and stays the same,

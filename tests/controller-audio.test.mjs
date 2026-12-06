@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { ControllerAudio } from '../public/js/controller-audio.js';
 const param=()=>({value:0,setTargetAtTime(v){assert.ok(Number.isFinite(v));this.value=v;}});
-const node=()=>({gain:param(),frequency:param(),delayTime:param(),playbackRate:param(),connect(){return arguments[0]},disconnect(){},start(t,p){this.started=p;},stop(){this.stopped=true;},getByteTimeDomainData(a){a.fill(128);}});
+const node=()=>({gain:param(),frequency:param(),delayTime:param(),playbackRate:param(),detune:param(),Q:param(),connect(){return arguments[0]},disconnect(){},start(t,p){this.started=p;},stop(){this.stopped=true;},getByteTimeDomainData(a){a.fill(128);}});
 const ctx={currentTime:0,createGain:node,createBiquadFilter:node,createAnalyser:node,createDelay:node,createBufferSource:node};
 const engine={ctx,pre:node(),reverb:node(),wake:async()=>true,userSet(){},setVolume(){},setColour(){}};
 const events=[];
