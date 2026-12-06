@@ -1,3 +1,4 @@
+import { TREND_PADS } from './trending-pads.js';
 import { api } from './api.js';
 import { STYLES, STYLE_ORDER, ATMOS, ATMOS_ORDER, GOA } from './styles.js';
 import { FAMOUS } from './famous-lists.js';
@@ -63,9 +64,10 @@ const PAD_ROWS = [
   ['Heavy', [['drop808', '808 drop', 'Z'], ['braam', 'Deep horn', 'X'], ['wobble', 'Wobble bass', 'C'], ['hardkick', 'Hard kicks', 'V'], ['logdrum', 'Log drum', 'B'], ['phonk', 'Phonk bell', 'N']]],
   ['Brass', [['trumpet', 'Trumpet', 'M'], ['fanfare', 'Fanfare', ','], ['baraat', 'Baraat band', '.'], ['tutari', 'Tutari', '/']]],
 ];
+PAD_ROWS.push(['New club sounds', TREND_PADS]);
 const PADS = PAD_ROWS.flatMap((row) => row[1]);
 // the physical key of a pad's letter (the key, not the character, so it works whatever the keyboard language)
-const keyCode = (k) => ({ ',': 'Comma', '.': 'Period', '/': 'Slash' })[k] || 'Key' + k;
+const keyCode = (k) => ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '-': 'Minus', '=': 'Equal', '`': 'Backquote' })[k] || 'Key' + k;
 // pads that sound while held: a tap is a short blast, a hold a long one, quick taps a salute (see horns.js)
 const HELD = ['horn', 'trumpet'];
 // the four knobs of the mixer: what they show for music the AI mixes itself, and for famous songs
@@ -989,13 +991,13 @@ function renderCards() {
     $('#quick').append(q);
   });
   PAD_ROWS.forEach(([group, pads], r) => {
-    const row = el('div', 'pad-row g' + (r === 3 ? 5 : r));
+    const row = el('div', 'pad-row g' + (r === 3 ? 5 : r === 4 ? 6 : r));
     row.append(el('span', '', group));
-    pads.forEach(([id, name, key]) => {
-      const b = el('button', 'pad', `<i></i>${name}<kbd>${key}</kbd>`);
+    pads.forEach(([id, name, key, description]) => {
+      const b = el('button', 'pad', `<i></i><span>${name}${description ? `<small>${esc(description)}</small>` : ''}</span><kbd>${esc(key)}</kbd>`);
       b.type = 'button';
       b.id = 'pad-' + id;
-      b.title = `${name} · key ${key}${HELD.includes(id) ? ' · sounds while held: tap for a short blast, hold for a long one' : ''} · Shift and the pad stops it`;
+      b.title = `${name}${description ? ' · ' + description : ''} · key ${key}${HELD.includes(id) ? ' · sounds while held: tap for a short blast, hold for a long one' : ''} · Shift and the pad stops it`;
       b.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault(); // the sound starts now, on the press, not when the button is let go
@@ -1031,7 +1033,7 @@ function renderCards() {
         store('brassLevel', input.value);
       });
     }
-    $('#pads').append(row);
+    $(r === 4 ? '#trend-pads' : '#pads').append(row);
   });
   // the DJ moves: what the AI DJ does to a famous song while it plays, also by hand (keys 1 to 6)
   const mrow = el('div', 'pad-row g3 moves-row');

@@ -1,3 +1,4 @@
+import { playTrendPad } from './trending-pads.js';
 // AI DJ engine: generates every sound in the browser (no audio files) and mixes two decks automatically.
 import { STYLES, ATMOS } from './styles.js';
 import { HornMethods, HOLD, CHOKE, CHOKE_CUTS, OWN_VOICE } from './horns.js';
@@ -1978,7 +1979,7 @@ export class Engine {
     const t = this.padTime();
     const live = this.playing || this.br;
     const range = (STYLES[styleId] || STYLES.house).bpm;
-    const sd = 60 / (live ? this.bpm : (range[0] + range[1]) / 2) / 4;
+    const sd = 60 / (live ? this.bpm * (this.tempoMul || 1) : (range[0] + range[1]) / 2) / 4;
     if (hold) {
       if (this.grip[name] !== grip) return null; // a newer press of the same pad took over while the engine woke up
       // The press in the engine's own time. The first sound of a session waits while the speakers start up (the
@@ -2055,6 +2056,7 @@ export class Engine {
     }
   }
   shotNow(name, styleId, t, sd) {
+    if (playTrendPad(this, name, t, sd)) return;
     // each is turned up so that it is heard over whatever is playing (measured against the level of a full beat)
     const G = PAD_GAIN;
     const M = MUSIC[styleId] || MUSIC.house;
@@ -2778,3 +2780,4 @@ export class Engine {
 Object.assign(Engine.prototype, HornMethods);
 
 export { MUSIC, TRANS, HARD, BRIDGE };
+

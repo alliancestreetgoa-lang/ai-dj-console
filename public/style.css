@@ -271,3 +271,16 @@ body:not(.hybrid) .pad-row.hy-notes{display:none}
 .stage3d.loading::after{content:"Building the 3D booth…";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
 body:not(.c3d) .stage3d{display:none}
 body.c3d #console .decks,body.c3d #pads{display:none}
+
+
+/* Additional sound bank remains available below either console view. */
+.trend-pads{margin-top:18px}
+.pad-row.g6 .pad{--pc:#e9ae68;min-height:90px;background:linear-gradient(180deg,#e9ae681a,#e9ae6807);align-items:center}
+.pad-row.g6 .pad>span{min-width:0;text-align:left}
+.pad-row.g6 .pad small{font-size:11px;line-height:1.45;color:#a9b0c1;margin-top:6px;padding-right:5px}
+.pad-row.g6 .pad kbd{pointer-events:none}
+.pad-row.g6 .pad{white-space:normal;padding:14px 12px;gap:8px;min-width:0}
+.pad-row.g6 .pad>span{flex:1;white-space:normal;overflow-wrap:anywhere;padding-top:6px}
+.pad-row.g6 .pad small{white-space:normal}
+@media(max-width:1200px){.pad-row.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.pad-row.g6>span{grid-column:1/-1}}
+@media(max-width:560px){.pad-row.g6{grid-template-columns:repeat(2,minmax(0,1fr))}}
